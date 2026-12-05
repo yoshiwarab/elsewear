@@ -111,7 +111,8 @@ Exclude ${product.storeDomain} and its subdomains. Avoid search, collection, cat
 List up to 10 direct product page URLs from the official brand store and multi-brand fashion boutiques with on-model photos. Include sold-out product pages if they still have photos.
 Return ONLY strict JSON: {"urls":[{"url":"https://...","store":"retailer name"}]}`,
     }).then(result => { costs.push(result.costUsd); return result; });
-    void discoveryPromise.catch(() => null);
+    // Settles once the search's cost is in costs, whether the search succeeds or fails.
+    const discoverySettled = discoveryPromise.then(() => {}, () => {});
     const images = product.galleryImages.slice(0, force ? 1 : 6);
     const results = await Promise.allSettled(images.map(url => loadImage(url, 360)));
     for (const result of results) if (result.status === 'fulfilled') gallery.push(result.value);
@@ -123,8 +124,12 @@ Return ONLY strict JSON: {"urls":[{"url":"https://...","store":"retailer name"}]
       costs.push(decisionCall.costUsd);
       const decision = parseDecision(decisionCall.output, gallery.length);
       if (decision.hasModelShot) {
+        const result = (): CachedState => ({ status: 'has_model_already', modelImageIndices: decision.modelImageIndices, reason: decision.reason, costUsd: sumCosts(costs), checkedAt: Date.now() });
+        // Show the answer now, then wait for the already-started search so the cached cost includes it.
+        update(result());
+        await discoverySettled;
         traceResult('has_model_already');
-        return { status: 'has_model_already', modelImageIndices: decision.modelImageIndices, reason: decision.reason, costUsd: sumCosts(costs), checkedAt: Date.now() };
+        return result();
       }
     }
     update({ status: 'searching_stockists' });

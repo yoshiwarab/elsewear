@@ -5,7 +5,6 @@ declare const __ELSEWEAR_DEV_TELEMETRY__: boolean | undefined;
 
 export const TELEMETRY_STORAGE_KEY = 'elsewear:telemetry';
 export const TELEMETRY_LIMIT = 50;
-export const TELEMETRY_ENDPOINT = 'http://127.0.0.1:4789/events';
 
 export type TelemetryEvent = {
   ts: string;
@@ -34,10 +33,6 @@ type StorageArea = {
   get: (keys: string) => Promise<Record<string, unknown>>;
   set: (items: Record<string, unknown>) => Promise<void>;
 };
-
-function devTelemetryEnabled(): boolean {
-  return typeof __ELSEWEAR_DEV_TELEMETRY__ === 'boolean' ? __ELSEWEAR_DEV_TELEMETRY__ : false;
-}
 
 export function sanitizeTelemetryEvent(event: TelemetryEvent): TelemetryEvent {
   return {
@@ -81,16 +76,14 @@ export async function appendTelemetryRing(event: TelemetryEvent, storage?: Stora
 
 let pendingTelemetry = Promise.resolve();
 
-export function recordTelemetry(
-  event: Omit<TelemetryEvent, 'ts'> & { ts?: string },
-  options: { storage?: StorageArea; post?: boolean; endpoint?: string } = {},
-): void {
+// Dev builds only (ELSEWEAR_DEV_TELEMETRY=1): keeps a local ring buffer and posts to the local collector.
+// build.ts replaces the flag with a literal, so a default build drops this body, collector URL included.
+export function recordTelemetry(event: Omit<TelemetryEvent, 'ts'> & { ts?: string }): void {
+  if (typeof __ELSEWEAR_DEV_TELEMETRY__ !== 'boolean' || !__ELSEWEAR_DEV_TELEMETRY__) return;
   const full: TelemetryEvent = sanitizeTelemetryEvent({ ...event, ts: event.ts ?? new Date().toISOString() });
-  pendingTelemetry = pendingTelemetry.then(async () => { await appendTelemetryRing(full, options.storage); });
-  const shouldPost = options.post ?? devTelemetryEnabled();
-  if (!shouldPost) return;
+  pendingTelemetry = pendingTelemetry.then(async () => { await appendTelemetryRing(full); });
   try {
-    void fetch(options.endpoint ?? TELEMETRY_ENDPOINT, {
+    void fetch('http://127.0.0.1:4789/events', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(full),

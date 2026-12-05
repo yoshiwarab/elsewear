@@ -192,10 +192,10 @@ export function parseDecision(raw: unknown, count: number) {
   return { ...parsed, modelImageIndices: indices };
 }
 export function parseMatches(raw: unknown, count: number) {
-  const parsed = parseResponse(z.object({ matches: z.array(z.object({ index: z.number().int().min(1).max(count), confidence: z.number().min(0).max(1), view: z.string(), reason: z.string() })) }), raw, 'Photo verification');
+  const parsed = parseResponse(z.object({ matches: z.array(z.object({ index: z.number().int(), confidence: z.number().min(0).max(1), view: z.string(), reason: z.string() })) }), raw, 'Photo verification');
   const seen = new Set<number>();
   return parsed.matches.filter(match => {
-    if (match.confidence < 0.8 || seen.has(match.index)) return false;
+    if (match.index < 1 || match.index > count || match.confidence < 0.8 || seen.has(match.index)) return false;
     seen.add(match.index); return true;
   }).sort((a, b) => b.confidence - a.confidence);
 }

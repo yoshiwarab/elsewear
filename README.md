@@ -36,9 +36,17 @@ bun run extension:build
 
 The extension uses Manifest V3, native OffscreenCanvas contact sheets, and Shadow DOM. Build-only icon generation uses Sharp. No Node image code ships in the extension. `prototype/` contains the original live pipeline.
 
-Run the live Chromium test with `FAL_KEY` injected into its environment. It uses the installed Chromium binary named in `extension/test/e2e.ts`. The disposable test profile stays in RAM and is removed when the run ends.
+Builds record no telemetry by default. For local debugging, build with `ELSEWEAR_DEV_TELEMETRY=1`. That build keeps the last 50 pipeline events in `chrome.storage.local` under `elsewear:telemetry` and posts each event to a collector on `127.0.0.1:4789`. Run `node scripts/telemetry-collector.mjs` to write them to `.debug/events.ndjson`. Events hold step names, models, timings, costs, status codes, redacted errors, and product domains and paths. They never hold API keys or images. **Clear cache** in the popup also clears stored events. Never share a dev-telemetry build.
 
 ```sh
+ELSEWEAR_DEV_TELEMETRY=1 bun run extension:build
+node scripts/telemetry-collector.mjs
+```
+
+Run the live Chromium test with `FAL_KEY` injected into its environment. It reads the stored events, so it needs a dev-telemetry build. It uses the installed Chromium binary named in `extension/test/e2e.ts`. The disposable test profile stays in RAM and is removed when the run ends.
+
+```sh
+ELSEWEAR_DEV_TELEMETRY=1 bun run extension:build
 op run --env-file .env.tpl -- bun run extension:e2e
 ```
 
