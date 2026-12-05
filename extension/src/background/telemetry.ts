@@ -34,7 +34,6 @@ type StorageArea = {
   set: (items: Record<string, unknown>) => Promise<void>;
 };
 
-
 export function sanitizeTelemetryEvent(event: TelemetryEvent): TelemetryEvent {
   return {
     ts: event.ts,
