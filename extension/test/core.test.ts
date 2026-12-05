@@ -242,10 +242,10 @@ describe('provider boundary', () => {
       await expect(callModel({ ...settings, apiKey: longKey }, request)).rejects.toThrow('Stockist search: OpenRouter [REDACTED].');
     } finally { fetchMock.mockRestore(); }
   });
-  test('keeps only confident, distinct, ranked candidate indices', () => {
+  test('keeps only confident, distinct, ranked, in-range candidate indices', () => {
     const match = { index: 1, confidence: .9, view: 'front', reason: 'same seams' };
     expect(parseMatches({ matches: [match, match, { ...match, index: 2, confidence: .5 }] }, 2)).toEqual([match]);
-    expect(() => parseMatches({ matches: [{ ...match, index: 0 }] }, 2)).toThrow();
+    expect(parseMatches({ matches: [{ ...match, index: 0 }, { ...match, index: 3 }, { ...match, index: 2, confidence: .95 }] }, 2)).toEqual([{ ...match, index: 2, confidence: .95 }]);
   });
 });
 describe('lookup orchestration', () => {
