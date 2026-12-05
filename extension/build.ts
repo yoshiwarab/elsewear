@@ -17,7 +17,7 @@ await rm(out, { recursive: true, force: true }); await mkdir(resolve(out, 'icons
 for (const entry of [
   { source: 'src/background/index.ts', name: 'background.js', format: 'esm' },
   { source: 'src/content/index.ts', name: 'content.js', format: 'iife' },
-  { source: 'src/popup/popup.ts', name: 'popup.js', format: 'esm' },
+  { source: 'src/popup/popup.tsx', name: 'popup.js', format: 'esm' },
 ] satisfies { source: string; name: string; format: 'esm' | 'iife' }[]) {
   const result = await Bun.build({
     entrypoints: [resolve(root, entry.source)],
