@@ -5,7 +5,7 @@
   "scripts": {
     "verify": "bun run prototype/verify.ts",
     "typecheck": "tsc --noEmit",
-    "extension:build": "bun run extension/build.ts",
+    "extension:build": "NODE_ENV=production bun run extension/build.ts",
     "extension:e2e": "bun run extension/test/e2e.ts",
     "test": "bun test extension/test/*.test.ts"
   },
