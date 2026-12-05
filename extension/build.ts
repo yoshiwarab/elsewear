@@ -23,6 +23,6 @@ await Promise.all([
   copyFile(resolve(root, 'manifest.json'), resolve(out, 'manifest.json')),
   copyFile(resolve(root, 'src/popup/popup.html'), resolve(out, 'popup.html')),
   copyFile(resolve(root, 'src/popup/popup.css'), resolve(out, 'popup.css')),
-  ...[16, 48, 128].map(size => sharp(Buffer.from(`<svg width="128" height="128" xmlns="http://www.w3.org/2000/svg"><rect width="128" height="128" rx="28" fill="#24261f"/><path d="M30 83V45h10l24 24 24-24h10v38H86V63L64 85 42 63v20z" fill="#f8f8ef"/></svg>`)).resize(size, size).png().toFile(resolve(out, `icons/${size}.png`))),
+  ...[16, 48, 128].map(size => sharp(Buffer.from(`<svg width="128" height="128" xmlns="http://www.w3.org/2000/svg"><rect width="128" height="128" rx="28" fill="#24261f"/><path d="M37 64H91A27 27 0 1 0 83.1 83.1" fill="none" stroke="#f8f8ef" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>`)).resize(size, size).png().toFile(resolve(out, `icons/${size}.png`))),
 ]);
 console.log(`Elsewear unpacked extension: ${out}`);

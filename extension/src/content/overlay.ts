@@ -85,7 +85,7 @@ export class Overlay {
     this.pillWrap.className = 'pill-wrap';
     const busy = ['checking_gallery', 'searching_stockists', 'verifying_matches'].includes(state.status);
     this.pill.disabled = busy;
-    const mark = required(this.shadow.querySelector('.mark, .dot')); mark.className = busy ? 'dot' : 'mark'; mark.textContent = busy ? '' : 'o';
+    const mark = required(this.shadow.querySelector('.mark, .dot')); mark.className = busy ? 'dot' : 'mark'; mark.textContent = busy ? '' : 'e';
     required(this.shadow.querySelector<HTMLButtonElement>('.dismiss')).hidden = !['no_matches', 'error'].includes(state.status);
     this.pill.title = state.status === 'error' ? state.message : state.status === 'no_matches' ? state.reason : '';
     switch (state.status) {
