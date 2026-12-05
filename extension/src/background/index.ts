@@ -1,5 +1,6 @@
 import { extensionMessageSchema, getSettings, lookupStateSchema, type CachedState, type LookupState } from '../shared/types';
 import { isCacheable, isCacheFresh, LookupCoordinator, runPipeline } from './pipeline';
+import { TELEMETRY_STORAGE_KEY } from './telemetry';
 
 const prefix = 'elsewear:cache:';
 // Each tab's looked-up product and the page it came from, without the hash. The content script re-sends LOOKUP whenever that page changes.
@@ -67,7 +68,7 @@ chrome.runtime.onMessage.addListener((raw: unknown, sender, respond) => {
         await chrome.action.openPopup().catch(() => chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') })); return { ok: true };
       case 'CLEAR_CACHE': {
         const keys = (await cacheEntries()).map(entry => entry.key);
-        await chrome.storage.local.remove(keys);
+        await chrome.storage.local.remove([...keys, TELEMETRY_STORAGE_KEY]);
         for (const [url, state] of coordinator.states) if (isCacheable(state) && !coordinator.inFlight.has(url)) coordinator.update(url, { status: 'idle' });
         return { count: 0 };
       }

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Local sink for Elsewear dev telemetry. Only builds made with ELSEWEAR_DEV_TELEMETRY=1 post here.
+// Appends each scrubbed event to .debug/events.ndjson (override with ELSEWEAR_TELEMETRY_FILE, port with ELSEWEAR_TELEMETRY_PORT).
 import { createServer } from 'node:http';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
