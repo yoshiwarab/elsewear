@@ -1,0 +1,24 @@
+{
+  "name": "elsewear",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verify": "bun run prototype/verify.ts",
+    "typecheck": "tsc --noEmit",
+    "extension:build": "bun run extension/build.ts",
+    "extension:e2e": "bun run extension/test/e2e.ts",
+    "test": "bun test extension/test/*.test.ts"
+  },
+  "dependencies": {
+    "cheerio": "^1.1.2",
+    "node-html-parser": "^9.0.7",
+    "sharp": "^0.34.5",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/chrome": "^0.3.8",
+    "playwright-core": "^1.65.1",
+    "typescript": "^5.9.3"
+  }
+}

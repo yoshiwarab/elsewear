@@ -1,0 +1,28 @@
+import { mkdir, rm, copyFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import sharp from 'sharp';
+const root = import.meta.dir, out = resolve(root, 'dist');
+await rm(out, { recursive: true, force: true }); await mkdir(resolve(out, 'icons'), { recursive: true });
+for (const entry of [
+  { source: 'src/background/index.ts', name: 'background.js', format: 'esm' },
+  { source: 'src/content/index.ts', name: 'content.js', format: 'iife' },
+  { source: 'src/popup/popup.ts', name: 'popup.js', format: 'esm' },
+] satisfies { source: string; name: string; format: 'esm' | 'iife' }[]) {
+  const result = await Bun.build({
+    entrypoints: [resolve(root, entry.source)],
+    outdir: out,
+    naming: entry.name,
+    target: 'browser',
+    format: entry.format,
+    minify: true,
+    define: { __ELSEWEAR_DEV_TELEMETRY__: JSON.stringify(process.env.ELSEWEAR_RELEASE !== '1') },
+  });
+  if (!result.success) throw new AggregateError(result.logs, `Could not bundle ${entry.name}`);
+}
+await Promise.all([
+  copyFile(resolve(root, 'manifest.json'), resolve(out, 'manifest.json')),
+  copyFile(resolve(root, 'src/popup/popup.html'), resolve(out, 'popup.html')),
+  copyFile(resolve(root, 'src/popup/popup.css'), resolve(out, 'popup.css')),
+  ...[16, 48, 128].map(size => sharp(Buffer.from(`<svg width="128" height="128" xmlns="http://www.w3.org/2000/svg"><rect width="128" height="128" rx="28" fill="#24261f"/><path d="M30 83V45h10l24 24 24-24h10v38H86V63L64 85 42 63v20z" fill="#f8f8ef"/></svg>`)).resize(size, size).png().toFile(resolve(out, `icons/${size}.png`))),
+]);
+console.log(`Elsewear unpacked extension: ${out}`);

@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.local
+.debug/
+dist/
+extension/dist/
+extension/test-artifacts/
+prototype/out/
+eval/out/
+eval/curation/
+decisions.tsv
+*.log

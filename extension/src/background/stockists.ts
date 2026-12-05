@@ -1,0 +1,115 @@
+import { parse } from 'node-html-parser';
+import { z } from 'zod';
+import { jsonLdProductSchema, gallerySelector, galleryImageSource, imageStrings } from '../shared/product-data';
+import { cleanUrl, imageKey, uniqueImages } from '../shared/urls';
+import type { LoadedImage } from './contact-sheet';
+
+export type Candidate = { imageUrl: string; sourcePageUrl: string; sourceDomain: string; modelNote?: string };
+export type LoadedCandidate = Candidate & LoadedImage;
+const shopifySchema = z.object({ product: z.object({ title: z.string(), body_html: z.string().nullable().optional(), images: z.array(z.object({ src: z.string() })) }) });
+function modelNote(text: string): string | undefined { return text.replace(/\s+/g, ' ').match(/.{0,30}model\s+(?:is|wears|wearing|height|measures).{0,180}/i)?.[0].trim(); }
+export function extractGalleryHtml(html: string, url: string, options: { broad?: boolean } = {}): { images: string[]; modelNote?: string } {
+  const root = parse(html), images: string[] = [];
+  function collect(value: unknown, inProduct = false): void {
+    if (Array.isArray(value)) { value.forEach(item => collect(item, inProduct)); return; }
+    if (!value || typeof value !== 'object') return;
+    const product = jsonLdProductSchema.safeParse(value);
+    if (product.success && [product.data['@type']].flat().some(type => ['Product', 'ProductGroup'].includes(type))) images.push(...imageStrings(product.data.image));
+    for (const [key, child] of Object.entries(value)) {
+      if (/recommend|related|upsell|crosssell|navigation|footer|collection/i.test(key)) continue;
+      if (inProduct && /^(images?|media|gallery|assets)$/i.test(key)) images.push(...imageStrings(child));
+      if (typeof child === 'object') collect(child, inProduct || /^(product|productData|currentProduct)$/i.test(key));
+    }
+  }
+  for (const script of root.querySelectorAll('script[type="application/ld+json"], script[type="application/json"], script#__NEXT_DATA__')) {
+    try { collect(JSON.parse(script.textContent), /product/i.test(script.id)); } catch { /* Continue with other gallery sources. */ }
+  }
+  const selectors = gallerySelector.split(',').map(selector => `${selector.trim()} img`).join(',');
+  function collectImages(selectors: string) {
+    for (const img of root.querySelectorAll(selectors)) {
+      if (img.closest('header, footer, nav, product-recommendations, [class*="recommend"], [class*="related"], [class*="upsell"], [class*="logo"], [class*="icon"]')) continue;
+      const width = Number(img.getAttribute('width')), height = Number(img.getAttribute('height'));
+      if ((width > 0 && width < 100) || (height > 0 && height < 100)) continue;
+      const src = galleryImageSource(img);
+      if (src) images.push(src);
+    }
+  }
+  collectImages(selectors + ', img.mainImage, [class*="productThumbnail"] img, .product__media img');
+  const og = root.querySelector('meta[property="og:image"]')?.getAttribute('content');
+  if (og) images.push(og);
+  if (options.broad && uniqueImages(images, url).length < 3) collectImages('main img, article img, .content img, body img');
+  return { images: uniqueImages(images, url), modelNote: modelNote(root.querySelector('main')?.textContent || root.textContent) };
+}
+async function get(url: string, signal = AbortSignal.timeout(5_000)) {
+  const response = await fetch(url, { signal, credentials: 'omit' });
+  if (!response.ok) throw new Error(`Stockist returned HTTP ${response.status}`);
+  return response;
+}
+export async function fetchStockistGallery(pageUrl: string, options: { broad?: boolean } = {}, signal = AbortSignal.timeout(5_000)): Promise<Candidate[]> {
+  const url = cleanUrl(pageUrl);
+  if (!url) return [];
+  if (new URL(url).pathname.includes('/products/')) {
+    try {
+      const jsonUrl = new URL(url); jsonUrl.pathname = jsonUrl.pathname.replace(/\/$/, '') + '.json';
+      const product = shopifySchema.parse(await (await get(jsonUrl.href, signal)).json()).product;
+      const images = uniqueImages(product.images.map(image => image.src), url);
+      if (images.length) {
+        const note = modelNote(parse(product.body_html || '').textContent);
+        return images.map(imageUrl => ({ imageUrl, sourcePageUrl: url, sourceDomain: new URL(url).hostname.replace(/^www\./, ''), modelNote: note }));
+      }
+    } catch { /* Non-Shopify and protected JSON endpoints fall back to HTML. */ }
+  }
+  const response = await get(url, signal);
+  const gallery = extractGalleryHtml(await response.text(), response.url, options);
+  return gallery.images.map(imageUrl => ({ imageUrl, sourcePageUrl: response.url, sourceDomain: new URL(response.url).hostname.replace(/^www\./, ''), modelNote: gallery.modelNote }));
+}
+const MODEL_HINT = /(?:^|[-_/])(?:model|on[-_]?model|look(?:book)?|worn|outfit|editorial|fit)(?:[-_/.]|$)/i;
+const DETAIL_HINT = /(?:^|[-_/])(?:detail|seams?|pockets?|care[-_]?label|label|logo|fabric|tag|hook|carabiner|belt|zoom|close[-_]?up|swatch|texture|focus\d*)(?:[-_/.]|$)/i;
+export function prioritizeGallery(list: Candidate[]): Candidate[] {
+  const rank = (url: string) => {
+    const file = new URL(url).pathname.split('/').pop() ?? '';
+    if (MODEL_HINT.test(file)) return 0;
+    if (DETAIL_HINT.test(file)) return 2;
+    return 1;
+  };
+  return list
+    .map((candidate, index) => ({ candidate, priority: rank(candidate.imageUrl), index }))
+    .sort((a, b) => a.priority - b.priority || a.index - b.index)
+    .map(entry => entry.candidate);
+}
+export function sampleCandidates(lists: Candidate[][]): Candidate[] {
+  const ordered = lists.map(prioritizeGallery);
+  const seen = new Set<string>(), candidates: Candidate[] = [];
+  for (const rank of [1, 2, 0, 3, 4, 5, 6, 7]) for (const list of ordered) {
+    const candidate = list[rank];
+    if (!candidate || seen.has(imageKey(candidate.imageUrl))) continue;
+    seen.add(imageKey(candidate.imageUrl)); candidates.push(candidate);
+  }
+  return candidates;
+}
+export function streamStockistGalleries(urls: string[], options: { broad?: boolean } = {}) {
+  const lists: Candidate[][] = [];
+  let publishFirst: (batch: Candidate[][]) => void = () => {};
+  const firstBatch = new Promise<Candidate[][]>(resolve => { publishFirst = resolve; });
+  let published = false, elapsed = false;
+  function publish() {
+    if (published) return;
+    published = true;
+    clearTimeout(timer);
+    publishFirst([...lists]);
+  }
+  const timer = setTimeout(() => {
+    elapsed = true;
+    if (lists.length) publish();
+  }, 2_000);
+  const settled = Promise.allSettled(urls.map(async url => {
+    const gallery = await fetchStockistGallery(url, options);
+    if (!gallery.length) return;
+    lists.push(gallery);
+    if ((lists.length >= 2 && sampleCandidates(lists).length >= 4) || elapsed) publish();
+  })).then(() => {
+    publish();
+    return [...lists];
+  });
+  return { firstBatch, settled };
+}

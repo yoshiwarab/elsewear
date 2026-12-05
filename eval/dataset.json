@@ -1,0 +1,382 @@
+{
+  "schemaVersion": 1,
+  "baselineCommit": "7d1ea80",
+  "frozenAt": "2026-12-04T22:12:08.952067+00:00",
+  "sampling": "Purposive 18-product sample, not a random estimate of boutique inventory. Labels frozen after live HTTP 200 + production metadata extraction + full-gallery visual review. 15 no-model items and 3 controls.",
+  "notes": [
+    "Tr\u00e8s Bien /products.json and all six chosen product pages returned HTTP 200.",
+    "plus81.id /products.json and two tested product pages returned HTTP 200; not a 403/429 block. Pages lack Product JSON-LD and use og:type=website; production productFromMetadata returned null for SU Crewneck Long-Sleeve Knit (26awsu15brown) and SHINYAKOZUKA lost and found pockets baggy (26awshi321deep-sepia). Excluded to satisfy valid-production-extraction prerequisite, substituted two stuf-f.com flat-lay items. This is an additional exclusion beyond the requested 403/429 substitution condition.",
+    "plus81.store failed certificate validation: certificate has expired. No TLS bypass used.",
+    "Tr\u00e8s Bien and stuf-f ground truth uses all catalog gallery images, because baseline extractor returns only the first image.",
+    "Canoe Club pants are Yoko Sakamoto, jacket URU, shirt Our Legacy, knit Brain Dead, shorts Kapital, all visually verified without models.",
+    "Ground-truth galleries and original target HTML are kept locally under eval/curation."
+  ],
+  "storeProbes": [
+    {
+      "url": "https://tres-bien.com/products.json?limit=250",
+      "status": 200
+    },
+    {
+      "url": "https://plus81.id/products.json?limit=250",
+      "status": 200
+    },
+    {
+      "url": "https://www.plus81.id/products/26awsu15brown",
+      "status": 200,
+      "extractedProduct": false
+    },
+    {
+      "url": "https://www.plus81.id/products/26awshi321deep-sepia",
+      "status": 200,
+      "extractedProduct": false
+    },
+    {
+      "url": "https://plus81.store/products.json?limit=250",
+      "error": "certificate has expired"
+    }
+  ],
+  "items": [
+    {
+      "id": "mohawkgeneralstore-mfpen-service-trouser",
+      "url": "https://www.mohawkgeneralstore.com/products/mfpen-service-trouser",
+      "boutique": "mohawkgeneralstore.com",
+      "category": "pants",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.950741+00:00",
+        "brand": "mfpen",
+        "title": "Service Trouser in Vintage Twill",
+        "extractedGalleryCount": 3
+      },
+      "groundTruth": {
+        "proof": "eval/curation/mohawkgeneralstore-mfpen-service-trouser-gallery.png",
+        "sha256": "56c339b1e6bdff05ca900a417876ea535302e957da321e30b191b36f97138c13",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "mohawkgeneralstore-satisfy-running-rippy-cordura-5-short",
+      "url": "https://www.mohawkgeneralstore.com/products/satisfy-running-rippy-cordura-5-short",
+      "boutique": "mohawkgeneralstore.com",
+      "category": "shorts",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.950946+00:00",
+        "brand": "Satisfy Running",
+        "title": "Rippy Cordura 5 Short in Black",
+        "extractedGalleryCount": 3
+      },
+      "groundTruth": {
+        "proof": "eval/curation/mohawkgeneralstore-satisfy-running-rippy-cordura-5-short-gallery.png",
+        "sha256": "65fa2b492550c2d623c05cc0105c7814340ea6bc9c1b8007cf654fceae7b030d",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "mohawkgeneralstore-lemaire-light-trench-coat",
+      "url": "https://www.mohawkgeneralstore.com/products/lemaire-light-trench-coat",
+      "boutique": "mohawkgeneralstore.com",
+      "category": "jackets",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951058+00:00",
+        "brand": "Lemaire",
+        "title": "Light Trench Coat in Affogato",
+        "extractedGalleryCount": 3
+      },
+      "groundTruth": {
+        "proof": "eval/curation/mohawkgeneralstore-lemaire-light-trench-coat-gallery.png",
+        "sha256": "bfb96a7a05e30254db8d8b30adaf02fa6f0415b0ed5302eb513f1a45c14e9ecd",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "mohawkgeneralstore-amomento-straight-tuck-pant",
+      "url": "https://www.mohawkgeneralstore.com/products/amomento-straight-tuck-pant",
+      "boutique": "mohawkgeneralstore.com",
+      "category": "pants",
+      "expectedHasModel": true,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951177+00:00",
+        "brand": "Amomento",
+        "title": "Straight Tuck Pant in Brown",
+        "extractedGalleryCount": 6
+      },
+      "groundTruth": {
+        "proof": "eval/curation/mohawkgeneralstore-amomento-straight-tuck-pant-gallery.png",
+        "sha256": "aeeea618566c00ae71436bbb760984fe2de7da0e3b2d21a8a9e72a2a9bf39db6",
+        "notes": "Full product gallery visually inspected. Real human wearing the target garment is visible."
+      }
+    },
+    {
+      "id": "mohawkgeneralstore-batoner-signature-drivers-knit-sweater",
+      "url": "https://www.mohawkgeneralstore.com/products/batoner-signature-drivers-knit-sweater",
+      "boutique": "mohawkgeneralstore.com",
+      "category": "knitwear",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951447+00:00",
+        "brand": "Batoner",
+        "title": "Signature Drivers Knit Sweater in Black",
+        "extractedGalleryCount": 3
+      },
+      "groundTruth": {
+        "proof": "eval/curation/mohawkgeneralstore-batoner-signature-drivers-knit-sweater-gallery.png",
+        "sha256": "90a6b93c045bcf18c031d01b4fae08017993ec1b577ea9a00b17ccd10b2982a7",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "shopcanoeclub-work-5-pocket-straight-pants-brown",
+      "url": "https://www.shopcanoeclub.com/products/work-5-pocket-straight-pants-brown",
+      "boutique": "shopcanoeclub.com",
+      "category": "pants",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951541+00:00",
+        "brand": "Yoko Sakamoto",
+        "title": "Work 5 Pocket Straight Pants - Brown",
+        "extractedGalleryCount": 2
+      },
+      "groundTruth": {
+        "proof": "eval/curation/shopcanoeclub-work-5-pocket-straight-pants-brown-full-gallery.png",
+        "sha256": "5397e0c62346767dde49da271970dd8c8ec1348aca2bc8f11b058d28fc230279",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "shopcanoeclub-over-jacket-d-gray",
+      "url": "https://www.shopcanoeclub.com/products/over-jacket-d-gray",
+      "boutique": "shopcanoeclub.com",
+      "category": "jackets",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951573+00:00",
+        "brand": "URU",
+        "title": "Over Jacket - D.Gray",
+        "extractedGalleryCount": 2
+      },
+      "groundTruth": {
+        "proof": "eval/curation/shopcanoeclub-over-jacket-d-gray-full-gallery.png",
+        "sha256": "465eadb039430a8102ed98a6841cc52d01e473add4b9f938b3229bdadbdb14ae",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "shopcanoeclub-whoppin-shirt-cormorant-check-ranch-cotton",
+      "url": "https://www.shopcanoeclub.com/products/whoppin-shirt-cormorant-check-ranch-cotton",
+      "boutique": "shopcanoeclub.com",
+      "category": "shirts",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951598+00:00",
+        "brand": "Our Legacy",
+        "title": "Whoppin Shirt - Cormorant Check Ranch Cotton",
+        "extractedGalleryCount": 1
+      },
+      "groundTruth": {
+        "proof": "eval/curation/shopcanoeclub-whoppin-shirt-cormorant-check-ranch-cotton-full-gallery.png",
+        "sha256": "2a6bef6a0f09b29f2d53d2850a97501b59394c790ce075afd940b0c4f5e19d65",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "shopcanoeclub-boxy-striped-knit-sweater-blue",
+      "url": "https://www.shopcanoeclub.com/products/boxy-striped-knit-sweater-blue",
+      "boutique": "shopcanoeclub.com",
+      "category": "knitwear",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951618+00:00",
+        "brand": "Brain Dead",
+        "title": "Boxy Striped Knit Sweater - Blue",
+        "extractedGalleryCount": 2
+      },
+      "groundTruth": {
+        "proof": "eval/curation/shopcanoeclub-boxy-striped-knit-sweater-blue-full-gallery.png",
+        "sha256": "e3b97470a0b285bc90fae9c58c14f809febca803e557e8c8dbe869c475a0f7ef",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "shopcanoeclub-14oz-denim-5p-shorts-bone-black",
+      "url": "https://www.shopcanoeclub.com/products/14oz-denim-5p-shorts-bone-black",
+      "boutique": "shopcanoeclub.com",
+      "category": "shorts",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951662+00:00",
+        "brand": "Kapital",
+        "title": "14oz Denim 5P Shorts (BONE) - Black",
+        "extractedGalleryCount": 2
+      },
+      "groundTruth": {
+        "proof": "eval/curation/shopcanoeclub-14oz-denim-5p-shorts-bone-black-full-gallery.png",
+        "sha256": "1543deb881029b7475407c22488826bd4173999c9433755b3500024d1d364d31",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "tres-bien-cav-empt-cotton-detached-hood-jacket-brown-ces26jk07",
+      "url": "https://www.tres-bien.com/products/cav-empt-cotton-detached-hood-jacket-brown-ces26jk07",
+      "boutique": "tres-bien.com",
+      "category": "jackets",
+      "expectedHasModel": true,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951686+00:00",
+        "brand": "Cav Empt",
+        "title": "Cav Empt Cotton Detached Hood Jacket Brown",
+        "extractedGalleryCount": 1
+      },
+      "groundTruth": {
+        "proof": "eval/curation/tres-bien-cav-empt-cotton-detached-hood-jacket-brown-ces26jk07-full-gallery.png",
+        "sha256": "eb8c3546de00e3d3d21d59040eae8d6347bd7cfd77fa0408fb15747e4c852bbd",
+        "notes": "Full product gallery visually inspected. Real human wearing the target garment is visible."
+      }
+    },
+    {
+      "id": "tres-bien-hommegirls-x-fruit-of-the-loom-striped-t-shirt-green-stripe-hgfotl032",
+      "url": "https://www.tres-bien.com/products/hommegirls-x-fruit-of-the-loom-striped-t-shirt-green-stripe-hgfotl032",
+      "boutique": "tres-bien.com",
+      "category": "shirts",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951750+00:00",
+        "brand": "HommeGirls",
+        "title": "HommeGirls x Fruit of the Loom Striped T-shirt Green Stripe",
+        "extractedGalleryCount": 1
+      },
+      "groundTruth": {
+        "proof": "eval/curation/tres-bien-hommegirls-x-fruit-of-the-loom-striped-t-shirt-green-stripe-hgfotl032-full-gallery.png",
+        "sha256": "7b3272498a944b696b48dbb5fab017a9c7edbe90900bd70ba3c1062f93ff650d",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "tres-bien-the-trilogy-tapes-sachsenspiegel-long-sleeve-t-shirt-black-ttt16ls003",
+      "url": "https://www.tres-bien.com/products/the-trilogy-tapes-sachsenspiegel-long-sleeve-t-shirt-black-ttt16ls003",
+      "boutique": "tres-bien.com",
+      "category": "shirts",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951795+00:00",
+        "brand": "The Trilogy Tapes",
+        "title": "The Trilogy Tapes Sachsenspiegel Long Sleeve T-shirt Black",
+        "extractedGalleryCount": 1
+      },
+      "groundTruth": {
+        "proof": "eval/curation/tres-bien-the-trilogy-tapes-sachsenspiegel-long-sleeve-t-shirt-black-ttt16ls003-full-gallery.png",
+        "sha256": "9fbdac8883d6b1186124572f748e91054f782ba5ffcd1fb121df998e21298a03",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "tres-bien-portal-lateral-peak-ls-t-shirt-black-beauty-prtss26lplstbb",
+      "url": "https://www.tres-bien.com/products/portal-lateral-peak-ls-t-shirt-black-beauty-prtss26lplstbb",
+      "boutique": "tres-bien.com",
+      "category": "shirts",
+      "expectedHasModel": true,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951820+00:00",
+        "brand": "Portal",
+        "title": "Portal Lateral Peak LS T-shirt Black Beauty",
+        "extractedGalleryCount": 1
+      },
+      "groundTruth": {
+        "proof": "eval/curation/tres-bien-portal-lateral-peak-ls-t-shirt-black-beauty-prtss26lplstbb-full-gallery.png",
+        "sha256": "52845710ab1abb463209dbd1c6edde0fb78750351d1c4ad73ef2f3b417a2a5a6",
+        "notes": "Full product gallery visually inspected. Real human wearing the target garment is visible."
+      }
+    },
+    {
+      "id": "tres-bien-the-trilogy-tapes-memorial-post-t-shirt-white-ttt16ts003",
+      "url": "https://www.tres-bien.com/products/the-trilogy-tapes-memorial-post-t-shirt-white-ttt16ts003",
+      "boutique": "tres-bien.com",
+      "category": "shirts",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951885+00:00",
+        "brand": "The Trilogy Tapes",
+        "title": "The Trilogy Tapes Memorial Post T-shirt White",
+        "extractedGalleryCount": 1
+      },
+      "groundTruth": {
+        "proof": "eval/curation/tres-bien-the-trilogy-tapes-memorial-post-t-shirt-white-ttt16ts003-full-gallery.png",
+        "sha256": "decde2ea1654cef543d990ce850a72490062a800b8bf190a3341619366c1f80a",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "tres-bien-gx1000-spray-paint-t-shirt-natural",
+      "url": "https://www.tres-bien.com/products/gx1000-spray-paint-t-shirt-natural",
+      "boutique": "tres-bien.com",
+      "category": "shirts",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951919+00:00",
+        "brand": "GX1000",
+        "title": "GX1000 Spray Paint T-shirt Natural",
+        "extractedGalleryCount": 1
+      },
+      "groundTruth": {
+        "proof": "eval/curation/tres-bien-gx1000-spray-paint-t-shirt-natural-full-gallery.png",
+        "sha256": "f67d4fd03ac29259e051851194d696bc523d3b62ab907f46bcca42ab514fc6f9",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "stuf-f-stevenson-overall-co-cody-denim-western-shirt-aged-indigo",
+      "url": "https://www.stuf-f.com/products/stevenson-overall-co-cody-denim-western-shirt-aged-indigo",
+      "boutique": "stuf-f.com",
+      "category": "shirts",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.951961+00:00",
+        "brand": "stevenson overall co.",
+        "title": "stevenson overall co. | cody denim western shirt - aged indigo",
+        "extractedGalleryCount": 1
+      },
+      "groundTruth": {
+        "proof": "eval/curation/stuf-f-stevenson-overall-co-cody-denim-western-shirt-aged-indigo-full-gallery.png",
+        "sha256": "386ad2fb76a9f05353f4dc10c5f3106dff748e145ca1ce080696bb76947569d3",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "stuf-f-old-joe-brand-cable-pattern-windsor-sweater-fog-262oj-kn02",
+      "url": "https://www.stuf-f.com/products/old-joe-brand-cable-pattern-windsor-sweater-fog-262oj-kn02",
+      "boutique": "stuf-f.com",
+      "category": "knitwear",
+      "expectedHasModel": false,
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-04T22:12:08.952014+00:00",
+        "brand": "old joe brand",
+        "title": "old joe brand | cable pattern windsor sweater fog - 262oj-kn02",
+        "extractedGalleryCount": 1
+      },
+      "groundTruth": {
+        "proof": "eval/curation/stuf-f-old-joe-brand-cable-pattern-windsor-sweater-fog-262oj-kn02-full-gallery.png",
+        "sha256": "1548fd17929ae80621ad3e1a93bf51818fc5e8aeb2cd7811e5796376252e7bd5",
+        "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    }
+  ]
+}
