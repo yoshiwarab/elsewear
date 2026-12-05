@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
+import { recordTelemetry, TELEMETRY_STORAGE_KEY } from '../src/background/telemetry';
 import type { PageProduct } from '../src/shared/types';
 
 type Listener = (...args: any[]) => unknown;
@@ -71,5 +72,22 @@ describe('background tab tracking', () => {
     await lookupFrom(1);
     await changeSettings();
     expect(stateUpdatesFor(2)).toEqual([]);
+  });
+});
+
+describe('telemetry in a default build', () => {
+  test('records nothing to storage or the network', async () => {
+    const fetchMock = spyOn(globalThis, 'fetch');
+    try {
+      recordTelemetry({ step: 'pipeline', provider: 'fal', domain: 'shop.test', resultStatus: 'ok' });
+      await Bun.sleep(10);
+      expect(storage.has(TELEMETRY_STORAGE_KEY)).toBe(false);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally { fetchMock.mockRestore(); }
+  });
+  test('clearing the cache also clears stored telemetry', async () => {
+    storage.set(TELEMETRY_STORAGE_KEY, [{ step: 'pipeline' }]);
+    await message({ type: 'CLEAR_CACHE' });
+    expect(storage.has(TELEMETRY_STORAGE_KEY)).toBe(false);
   });
 });
