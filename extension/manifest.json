@@ -3,11 +3,46 @@
   "name": "Elsewear",
   "version": "0.1.0",
   "description": "See the garment on a person. Finds and verifies on-model photos from other stockists, using your own AI key.",
-  "permissions": ["storage", "activeTab"],
-  "host_permissions": ["https://*/*", "http://*/*"],
-  "background": { "service_worker": "background.js", "type": "module" },
-  "action": { "default_popup": "popup.html", "default_title": "Elsewear", "default_icon": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" } },
-  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
-  "content_scripts": [{ "matches": ["https://*/*", "http://*/*"], "js": ["content.js"], "run_at": "document_idle" }],
-  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Elsewear",
+    "default_icon": {
+      "16": "icons/16.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*/*",
+        "http://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwRvhh7VO4AAmvj8Tk20Jf07E4HhKbiKRmHX3qDOba/2DiCn/xmydgUKnMT9N0VGtIlFrUV27indNr19mXCCKnpSQiit+bZm98/0Er/FpJnxosxvoiUrj1avp7atlHFIiAAlcx92XHepSJ7dZrfb2vENGE8yHut5dfQ+gYv+UgR5Ccg1gaBZ6U7bvYd+YQwNIqiTmQG+OgcJ+W1wbCzf/rqdWs0xQ/TYYzmX8VepY22eW+yzdymNdbS4nOp7QB+JKDTQvoPSzdpy1uhy+6BIdV8g1Mw0zz3/wYeLE9E4Kid+5OWFtoWWLHy3a9lUlbJGhhVrsOoRUot9ec2oSoYZQnwIDAQAB"
 }
