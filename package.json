@@ -10,12 +10,17 @@
     "test": "bun test extension/test/*.test.ts"
   },
   "dependencies": {
+    "@solidjs/web": "2.0.4",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/solid": "0.1.0-beta.24",
     "cheerio": "^1.1.2",
     "node-html-parser": "^9.0.7",
     "sharp": "^0.34.5",
+    "solid-js": "2.0.4",
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@solidjs/compiler": "2.0.3",
     "@types/bun": "latest",
     "@types/chrome": "^0.3.8",
     "playwright-core": "^1.65.1",

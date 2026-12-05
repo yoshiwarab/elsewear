@@ -1,7 +1,18 @@
 import { mkdir, rm, copyFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import sharp from 'sharp';
+import { transform } from '@solidjs/compiler';
+import type { BunPlugin } from 'bun';
 const root = import.meta.dir, out = resolve(root, 'dist');
+const solid: BunPlugin = {
+  name: 'solid',
+  setup(build) {
+    build.onLoad({ filter: /\.tsx$/ }, async ({ path }) => ({
+      contents: transform(await Bun.file(path).text(), { filename: path, delegateEvents: false }).code,
+      loader: 'ts',
+    }));
+  },
+};
 await rm(out, { recursive: true, force: true }); await mkdir(resolve(out, 'icons'), { recursive: true });
 for (const entry of [
   { source: 'src/background/index.ts', name: 'background.js', format: 'esm' },
@@ -15,6 +26,7 @@ for (const entry of [
     target: 'browser',
     format: entry.format,
     minify: true,
+    plugins: [solid],
     define: { __ELSEWEAR_DEV_TELEMETRY__: JSON.stringify(process.env.ELSEWEAR_DEV_TELEMETRY === '1') },
   });
   if (!result.success) throw new AggregateError(result.logs, `Could not bundle ${entry.name}`);
