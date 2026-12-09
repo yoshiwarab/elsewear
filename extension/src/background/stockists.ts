@@ -1,7 +1,7 @@
 import { parse } from 'node-html-parser';
 import { z } from 'zod';
 import { jsonLdProductSchema, gallerySelector, galleryImageSource, imageStrings } from '../shared/product-data';
-import { cleanUrl, imageKey, uniqueImages } from '../shared/urls';
+import { cleanUrl, fetchPublic, imageKey, uniqueImages } from '../shared/urls';
 import type { LoadedImage } from './contact-sheet';
 
 export type Candidate = { imageUrl: string; sourcePageUrl: string; sourceDomain: string; modelNote?: string };
@@ -41,7 +41,7 @@ export function extractGalleryHtml(html: string, url: string, options: { broad?:
   return { images: uniqueImages(images, url), modelNote: modelNote(root.querySelector('main')?.textContent || root.textContent) };
 }
 async function get(url: string, signal = AbortSignal.timeout(5_000)) {
-  const response = await fetch(url, { signal, credentials: 'omit' });
+  const response = await fetchPublic(url, { signal, credentials: 'omit' });
   if (!response.ok) throw new Error(`Stockist returned HTTP ${response.status}`);
   return response;
 }

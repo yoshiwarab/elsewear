@@ -15,7 +15,7 @@ for (const entry of [
     target: 'browser',
     format: entry.format,
     minify: true,
-    define: { __ELSEWEAR_DEV_TELEMETRY__: JSON.stringify(process.env.ELSEWEAR_RELEASE !== '1') },
+    define: { __ELSEWEAR_DEV_TELEMETRY__: JSON.stringify(process.env.ELSEWEAR_DEV_TELEMETRY === '1') },
   });
   if (!result.success) throw new AggregateError(result.logs, `Could not bundle ${entry.name}`);
 }

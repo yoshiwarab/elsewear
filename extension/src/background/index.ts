@@ -1,8 +1,11 @@
 import { extensionMessageSchema, getSettings, lookupStateSchema, type CachedState, type LookupState } from '../shared/types';
 import { isCacheable, isCacheFresh, LookupCoordinator, runPipeline } from './pipeline';
+import { TELEMETRY_STORAGE_KEY } from './telemetry';
 
 const prefix = 'elsewear:cache:';
-const tabUrls = new Map<number, string>();
+// Each tab's looked-up product and the page it came from, without the hash. The content script re-sends LOOKUP whenever that page changes.
+const tabs = new Map<number, { canonicalUrl: string; pageUrl: string }>();
+const stripHash = (url: string) => url.split('#')[0] ?? url;
 const cacheKey = (url: string) => prefix + url;
 async function cacheEntries() {
   const all = await chrome.storage.local.get(null);
@@ -28,7 +31,7 @@ async function writeCache(url: string, state: CachedState) {
   await chrome.storage.local.remove([...expired, ...fresh.slice(200).map(entry => entry.key)]);
 }
 function broadcast(url: string, state: LookupState) {
-  for (const [tabId, tabUrl] of tabUrls) if (tabUrl === url) {
+  for (const [tabId, tab] of tabs) if (tab.canonicalUrl === url) {
     void chrome.tabs.sendMessage(tabId, { type: 'STATE_UPDATED', canonicalUrl: url, state }).catch(() => {});
     void chrome.action.setBadgeText({ tabId, text: state.status === 'ready' ? String(state.matches.length) : '' }).catch(() => {});
     void chrome.action.setBadgeBackgroundColor({ tabId, color: '#191918' }).catch(() => {});
@@ -36,9 +39,12 @@ function broadcast(url: string, state: LookupState) {
 }
 const coordinator = new LookupCoordinator({ readCache, writeCache, broadcast, run: runPipeline });
 void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
-chrome.tabs.onRemoved.addListener(tabId => tabUrls.delete(tabId));
+chrome.tabs.onRemoved.addListener(tabId => tabs.delete(tabId));
 chrome.tabs.onUpdated.addListener((tabId, change) => {
-  if (change.status === 'loading' || change.url) { tabUrls.delete(tabId); void chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {}); }
+  if (change.status !== 'loading') return;
+  // Chrome reports hash-only changes as loading too. The page keeps its product then, so keep its updates.
+  if (change.url && stripHash(change.url) === tabs.get(tabId)?.pageUrl) return;
+  tabs.delete(tabId); void chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {});
 });
 chrome.runtime.onMessage.addListener((raw: unknown, sender, respond) => {
   const parsed = extensionMessageSchema.safeParse(raw);
@@ -49,7 +55,7 @@ chrome.runtime.onMessage.addListener((raw: unknown, sender, respond) => {
       case 'LOOKUP': {
         const tabId = sender.tab?.id;
         if (tabId === undefined || !sender.url || new URL(sender.url).hostname !== new URL(message.product.url).hostname) return { state: { status: 'idle' } };
-        tabUrls.set(tabId, message.product.canonicalUrl);
+        tabs.set(tabId, { canonicalUrl: message.product.canonicalUrl, pageUrl: stripHash(sender.url) });
         const settings = await getSettings();
         void coordinator.lookup(message.product, settings, message);
         return { state: coordinator.get(message.product.canonicalUrl) };
@@ -62,7 +68,7 @@ chrome.runtime.onMessage.addListener((raw: unknown, sender, respond) => {
         await chrome.action.openPopup().catch(() => chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') })); return { ok: true };
       case 'CLEAR_CACHE': {
         const keys = (await cacheEntries()).map(entry => entry.key);
-        await chrome.storage.local.remove(keys);
+        await chrome.storage.local.remove([...keys, TELEMETRY_STORAGE_KEY]);
         for (const [url, state] of coordinator.states) if (isCacheable(state) && !coordinator.inFlight.has(url)) coordinator.update(url, { status: 'idle' });
         return { count: 0 };
       }

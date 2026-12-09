@@ -1,10 +1,10 @@
-import { sheetThumbnailUrl } from '../shared/urls';
+import { fetchPublic, sheetThumbnailUrl } from '../shared/urls';
 
 export type LoadedImage = { imageUrl: string; bitmap: ImageBitmap };
 export async function loadImage(imageUrl: string, thumbWidth?: number): Promise<LoadedImage> {
   const signal = AbortSignal.timeout(8_000);
   async function fetchBlob(url: string) {
-    const response = await fetch(url, { signal, credentials: 'omit' });
+    const response = await fetchPublic(url, { signal, credentials: 'omit' });
     if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) throw new Error('A product image could not be fetched.');
     return response.blob();
   }

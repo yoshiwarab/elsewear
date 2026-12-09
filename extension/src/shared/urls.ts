@@ -34,6 +34,14 @@ export function isPublicHost(hostname: string): boolean {
   }
   return host.includes('.');
 }
+// Background fetches follow URLs from visited pages, stockist HTML and model output. Refuse private hosts, before and after redirects.
+export async function fetchPublic(url: string, init: RequestInit): Promise<Response> {
+  if (!isPublicHost(new URL(url).hostname)) throw new Error('Elsewear only fetches from public websites.');
+  const response = await fetch(url, init);
+  // response.url is the final URL after redirects; it is empty only for synthesized responses.
+  if (!isPublicHost(new URL(response.url || url).hostname)) { void response.body?.cancel().catch(() => {}); throw new Error('Elsewear only fetches from public websites.'); }
+  return response;
+}
 export function stockistUrls(raw: string[], excludedDomain: string, options: { allowBroadPaths?: boolean; triedDomains?: string[] } = {}): string[] {
   const seen = new Set<string>();
   const excluded = [excludedDomain, ...options.triedDomains ?? []].map(domain => domain.toLowerCase().replace(/^www\./, ''));
