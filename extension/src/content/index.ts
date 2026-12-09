@@ -1,5 +1,5 @@
 import { extractProduct } from './extract';
-import { Overlay } from './overlay';
+import { mountOverlay, type Overlay } from './overlay';
 import { extensionMessageSchema, stateReplySchema, type LookupState, type PageProduct } from '../shared/types';
 
 const stripHash = (url: string) => url.split('#')[0] ?? url;
@@ -25,7 +25,7 @@ function detect(): void {
     if (extracted?.product.canonicalUrl === current?.product.canonicalUrl) return;
     current?.overlay.destroy(); current = null;
     if (!extracted) return;
-    const overlay = new Overlay(extracted.product, extracted.gallery, {
+    const overlay = mountOverlay(extracted.product, extracted.gallery, {
       search: force => { void search(force); }, settings: () => { void chrome.runtime.sendMessage({ type: 'OPEN_SETTINGS' }); },
     });
     current = { product: extracted.product, overlay, state: { status: 'idle' } };

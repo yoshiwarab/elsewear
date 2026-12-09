@@ -1,0 +1,150 @@
+import { render } from '@solidjs/web';
+import { createSignal, onCleanup } from 'solid-js';
+import { Field, FieldDescription, FieldLabel } from '@ui-sdk/solid/field';
+import { Input } from '@ui-sdk/solid/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/solid/select';
+import { Switch, SwitchThumb } from '@ui-sdk/solid/switch';
+import { z } from 'zod';
+import { getSettings, productReplySchema, settingsSchema, type LookupState, type PageProduct, type ProviderId, type Settings } from '../shared/types';
+
+const providers: { value: ProviderId; label: string; keysUrl: string }[] = [
+  { value: 'fal', label: 'fal.ai', keysUrl: 'https://fal.ai/dashboard/keys' },
+  { value: 'openrouter', label: 'OpenRouter', keysUrl: 'https://openrouter.ai/settings/keys' },
+];
+const providerIdSchema = settingsSchema.shape.provider;
+
+type View = { status: string; primary: string; busy?: boolean };
+const views: { [S in LookupState['status']]: (state: Extract<LookupState, { status: S }>) => View } = {
+  idle: () => ({ status: 'See how this garment looks on a person.', primary: 'Find on-model shots ↗' }),
+  needs_key: () => ({ status: 'Add your provider key below to start.', primary: 'Add API key ↓' }),
+  checking_gallery: () => ({ status: 'Checking the retailer’s product photos…', primary: 'Checking photos…', busy: true }),
+  searching_stockists: () => ({ status: 'Looking for this garment at other stockists…', primary: 'Finding stockists…', busy: true }),
+  verifying_matches: state => ({ status: `Comparing ${state.candidateCount} photos from ${state.stockistCount} stockists…`, primary: 'Verifying photos…', busy: true }),
+  has_model_already: () => ({ status: 'This retailer already has on-model photos.', primary: 'Search anyway ↗' }),
+  ready: state => ({ status: `${state.matches.length} verified on-model ${state.matches.length === 1 ? 'photo' : 'photos'} found.`, primary: 'Open gallery ↗' }),
+  no_matches: state => ({ status: state.reason, primary: 'Refresh ↻' }),
+  error: state => ({ status: state.message, primary: 'Retry ↻' }),
+};
+const viewFor = (state: LookupState): View => (views[state.status] as (state: LookupState) => View)(state);
+const noProduct: View = { status: 'Open a clothing product page to begin.', primary: 'Find on-model shots ↗', busy: true };
+
+function Popup() {
+  const [provider, setProvider] = createSignal<ProviderId>('fal');
+  const [apiKey, setApiKey] = createSignal('');
+  const [autoDetect, setAutoDetect] = createSignal(true);
+  const [product, setProduct] = createSignal<PageProduct | null>(null);
+  const [state, setState] = createSignal<LookupState>({ status: 'idle' });
+  const [saveStatus, setSaveStatus] = createSignal('');
+  const [cacheCount, setCacheCount] = createSignal(0);
+  const [failed, setFailed] = createSignal(false);
+  let activeTabId: number | undefined;
+  let keyInput: HTMLInputElement | undefined;
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const view = () => {
+    if (failed()) return { ...noProduct, status: 'Reload Elsewear to reconnect.' };
+    return product() ? viewFor(state()) : noProduct;
+  };
+  const keysUrl = () => providers.find(item => item.value === provider())?.keysUrl;
+  function flash(message: string): void {
+    clearTimeout(saveTimer); setSaveStatus(message);
+    if (message === 'Saved') saveTimer = setTimeout(() => setSaveStatus(''), 2500);
+  }
+  async function persist(settings: Settings): Promise<void> {
+    await chrome.storage.local.set({ settings: settingsSchema.parse(settings) });
+    flash('Saved');
+  }
+  async function refreshCacheCount(): Promise<void> {
+    const raw: unknown = await chrome.runtime.sendMessage({ type: 'GET_CACHE_COUNT' });
+    const parsed = z.object({ count: z.number() }).safeParse(raw);
+    setCacheCount(parsed.success ? parsed.data.count : 0);
+  }
+  async function refreshProduct(): Promise<void> {
+    if (activeTabId === undefined) return;
+    try {
+      const raw: unknown = await chrome.tabs.sendMessage(activeTabId, { type: 'GET_PRODUCT' });
+      const reply = productReplySchema.safeParse(raw);
+      if (reply.success) { setProduct(reply.data.product); setState(reply.data.state); }
+    } catch { setProduct(null); }
+  }
+  async function primary(): Promise<void> {
+    const saved = await getSettings();
+    if (state().status === 'needs_key' && !saved.apiKey.trim()) { keyInput?.focus(); return; }
+    const current = product();
+    if (activeTabId === undefined || !current) return;
+    if (state().status === 'ready') { await chrome.tabs.sendMessage(activeTabId, { type: 'OPEN_GALLERY' }); window.close(); return; }
+    await chrome.tabs.sendMessage(activeTabId, { type: 'LOOKUP', product: current, force: ['has_model_already', 'no_matches'].includes(state().status) });
+    await refreshProduct();
+  }
+  async function clearCache(): Promise<void> {
+    await chrome.runtime.sendMessage({ type: 'CLEAR_CACHE' });
+    await refreshCacheCount(); await refreshProduct();
+  }
+  async function init(): Promise<void> {
+    const settings = await getSettings();
+    setProvider(settings.provider); setApiKey(settings.apiKey); setAutoDetect(settings.autoDetect);
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    const active = tabs[0];
+    if (active?.url?.startsWith(chrome.runtime.getURL(''))) {
+      const websites = await chrome.tabs.query({ currentWindow: true, url: ['https://*/*', 'http://*/*'] });
+      activeTabId = websites.sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0]?.id;
+    } else activeTabId = active?.id;
+    await Promise.all([refreshProduct(), refreshCacheCount()]);
+  }
+  void init().catch(() => setFailed(true));
+  const poll = setInterval(() => { void refreshProduct(); }, 1000);
+  const onStorage = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    if (area === 'local' && Object.keys(changes).some(name => name.startsWith('elsewear:cache:'))) void refreshCacheCount();
+  };
+  chrome.storage.onChanged.addListener(onStorage);
+  onCleanup(() => { clearInterval(poll); clearTimeout(saveTimer); chrome.storage.onChanged.removeListener(onStorage); });
+
+  return (
+    <>
+      <header><div class="wordmark">Else<i>wear</i><span aria-hidden="true">↗</span></div><p>A different point of view.</p></header>
+      <main>
+        <section class="product-section">
+          <div class="eyebrow">On this page</div>
+          <h1>{product() ? [product()?.brand, product()?.title].filter(Boolean).join(' / ') : 'Find your next point of view.'}</h1>
+          <p class="status" role="status">{view().status}</p>
+          <button class="primary" type="button" disabled={view().busy} onClick={() => { void primary(); }}>{view().primary}</button>
+        </section>
+        <Field class="toggle-row">
+          <span><FieldLabel>Auto-check product pages</FieldLabel><FieldDescription>Search when the gallery has no model photos.</FieldDescription></span>
+          <Switch checked={autoDetect()} onCheckedChange={checked => {
+            setAutoDetect(checked);
+            void getSettings().then(existing => persist({ ...existing, autoDetect: checked })).catch(() => flash('Could not save'));
+          }}><SwitchThumb /></Switch>
+        </Field>
+        <section class="settings">
+          <div class="eyebrow">Your key. Your account.</div>
+          <form onSubmit={event => {
+            event.preventDefault();
+            void persist({ provider: provider(), apiKey: apiKey().trim(), autoDetect: autoDetect() }).catch(() => flash('Could not save'));
+          }}>
+            <Field>
+              <FieldLabel>Provider</FieldLabel>
+              <Select items={providers} value={provider()} onValueChange={next => {
+                const parsed = providerIdSchema.safeParse(next);
+                if (!parsed.success || parsed.data === provider()) return;
+                setProvider(parsed.data); setApiKey(''); flash('Add a key for this provider');
+              }}>
+                <SelectTrigger><SelectValue /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></SelectTrigger>
+                <SelectContent>{providers.map(item => <SelectItem value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <div class="label-row"><FieldLabel>API key</FieldLabel><a href={keysUrl()} target="_blank" rel="noopener noreferrer">Get a key ↗</a></div>
+              <Input ref={element => { keyInput = element; }} type="password" autocomplete="off" spellcheck={false} placeholder="Paste your API key" value={apiKey()} onValueChange={setApiKey} />
+              <FieldDescription class="hint">Stored only in this browser. Product photos and details go to your provider when you search.</FieldDescription>
+            </Field>
+            <div class="save-row"><button class="secondary" type="submit">Save settings</button><span class="save-status" role="status">{saveStatus()}</span></div>
+          </form>
+        </section>
+        <footer><span>{cacheCount()} cached products · 24h</span><button type="button" onClick={() => { void clearCache(); }}>Clear cache</button></footer>
+      </main>
+    </>
+  );
+}
+
+render(() => <Popup />, document.body);
