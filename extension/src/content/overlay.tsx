@@ -51,7 +51,7 @@ button:focus-visible,a:focus-visible { outline:2px solid ${red}; outline-offset:
 @keyframes pulse { 50% { opacity:.25; } }
 
 .backdrop { position:fixed; inset:0; width:auto; height:auto; max-width:none; max-height:none; margin:0; padding:0; border:0; background:rgba(20,20,20,.18); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
-.dialog { position:fixed; inset:0; margin:auto; border:0; padding:0; max-width:none; max-height:none; overflow:hidden; outline:0; width:min(1120px,calc(100% - 64px)); height:min(736px,calc(100dvh - 64px)); border-radius:18px; color:#0a0a0a; background:rgba(232,232,229,.56); backdrop-filter:blur(16px) saturate(1.1); -webkit-backdrop-filter:blur(16px) saturate(1.1); box-shadow:inset 0 0 0 1px rgba(255,255,255,.65); font-family:${sans}; }
+.dialog { position:fixed; inset:0; margin:auto; border:0; padding:0; max-width:none; max-height:none; overflow:hidden; outline:0; width:min(1120px,calc(100% - 64px)); height:min(736px,calc(100dvh - 64px)); border-radius:35px 35px 18px 18px; color:#0a0a0a; background:rgba(232,232,229,.56); backdrop-filter:blur(16px) saturate(1.1); -webkit-backdrop-filter:blur(16px) saturate(1.1); box-shadow:inset 0 0 0 1px rgba(255,255,255,.65); font-family:${sans}; }
 .dialog::backdrop { background:transparent; }
 .glass { backdrop-filter:blur(32px) saturate(1.2); -webkit-backdrop-filter:blur(32px) saturate(1.2); background:linear-gradient(rgba(255,255,255,.30),transparent 55%),rgba(255,255,255,.60); box-shadow:inset 0 0 0 1px rgba(0,0,0,.09); color:#0a0a0a; }
 
@@ -59,9 +59,12 @@ button:focus-visible,a:focus-visible { outline:2px solid ${red}; outline-offset:
 .figure { margin:0; height:100%; width:100%; display:flex; align-items:center; justify-content:center; padding:0 72px; }
 .figure img { display:block; height:100%; width:auto; max-width:100%; object-fit:contain; border-left:1px solid rgba(0,0,0,.05); border-right:1px solid rgba(0,0,0,.05); background:rgba(255,255,255,.35); }
 .wordmark { position:absolute; top:14px; left:14px; display:flex; align-items:center; height:38px; padding:0 22px; border-radius:999px; font-family:${display}; font-size:15px; letter-spacing:-.02em; line-height:1; }
-.arrow { position:absolute; top:50%; translate:0 -50%; display:grid; place-items:center; width:38px; height:38px; padding:0 0 2px; border:0; border-radius:50%; font-size:20px; line-height:1; transition:background-color .2s; }
-.arrow:hover { background:linear-gradient(rgba(255,255,255,.4),transparent 55%),rgba(255,255,255,.8); }
-.prev { left:20px; } .next { right:20px; }
+.arrow { position:absolute; top:50%; translate:0 -50%; display:grid; place-items:center; width:48px; height:36px; padding:0; border:0; color:#0a0a0a; transition:color .2s, background-color .2s; }
+.arrow:hover { color:${red}; background:linear-gradient(rgba(255,255,255,.4),transparent 55%),rgba(255,255,255,.8); }
+.arrow:focus-visible { outline:0; box-shadow:inset 0 0 0 2px ${red}; }
+.arrow svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.prev { left:20px; border-radius:999px 4px 4px 999px; } .next { right:20px; border-radius:4px 999px 999px 4px; }
+.prev svg { translate:1px 0; } .next svg { translate:-1px 0; }
 .caption { position:absolute; left:20px; bottom:16px; margin:0; font-size:12.5px; color:rgba(10,10,10,.65); }
 .caption b { font-weight:400; color:#0a0a0a; }
 .error { position:absolute; left:50%; top:50%; translate:-50% -50%; max-width:280px; padding:14px 18px; border-radius:14px; text-align:center; font-size:13px; }
@@ -95,7 +98,7 @@ button:focus-visible,a:focus-visible { outline:2px solid ${red}; outline-offset:
   .dialog { width:calc(100% - 20px); height:calc(100dvh - 20px); overflow:auto; display:flex; flex-direction:column; }
   .stage { position:relative; inset:auto; flex:0 0 auto; height:min(62dvh,560px); }
   .figure { padding:0 56px; }
-  .arrow { width:34px; height:34px; } .prev { left:12px; } .next { right:12px; }
+  .arrow { width:44px; height:32px; } .prev { left:12px; } .next { right:12px; }
   .wordmark { height:34px; padding:0 16px; font-size:13px; }
   .panel { position:relative; inset:auto; width:auto; margin:0 10px 10px; flex:0 0 auto; }
   .list { max-height:none; overflow:visible; }
@@ -210,8 +213,8 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
                 <img src={match()?.imageUrl} alt="Verified on-model photo" referrerpolicy="no-referrer" onError={() => setPhotoFailed(true)} onLoad={() => setPhotoFailed(false)} />
               </figure>
               <div class="wordmark glass" aria-label="Elsewear" role="img">eLSEWEaR</div>
-              <button class="arrow prev glass" aria-label="Previous photo" type="button" hidden={matches().length < 2} onClick={() => move(-1)}>‹</button>
-              <button class="arrow next glass" aria-label="Next photo" type="button" hidden={matches().length < 2} onClick={() => move(1)}>›</button>
+              <button class="arrow prev glass" aria-label="Previous photo" type="button" hidden={matches().length < 2} onClick={() => move(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></button>
+              <button class="arrow next glass" aria-label="Next photo" type="button" hidden={matches().length < 2} onClick={() => move(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></button>
               <p class="caption">On the model{match()?.view ? <> · <b>{match()?.view}</b></> : null}</p>
               <div class="error glass" role="status" hidden={!photoFailed()}>Photo unavailable. View it at the stockist using the link beside it.</div>
             </div>
