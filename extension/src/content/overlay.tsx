@@ -63,7 +63,7 @@ button:focus-visible,a:focus-visible { outline:2px solid ${red}; outline-offset:
 .arrow:hover { color:${red}; background:linear-gradient(rgba(255,255,255,.4),transparent 55%),rgba(255,255,255,.8); }
 .arrow:focus-visible { outline:0; box-shadow:inset 0 0 0 2px ${red}; }
 .arrow svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-.prev { left:20px; border-radius:999px 4px 4px 999px; } .next { right:20px; border-radius:4px 999px 999px 4px; }
+.prev { left:20px; border-radius:20px 12px 12px 20px; } .next { right:20px; border-radius:12px 20px 20px 12px; }
 .prev svg { translate:1px 0; } .next svg { translate:-1px 0; }
 .caption { position:absolute; left:20px; bottom:16px; margin:0; font-size:12.5px; color:rgba(10,10,10,.65); }
 .caption b { font-weight:400; color:#0a0a0a; }
@@ -98,7 +98,7 @@ button:focus-visible,a:focus-visible { outline:2px solid ${red}; outline-offset:
   .dialog { width:calc(100% - 20px); height:calc(100dvh - 20px); overflow:auto; display:flex; flex-direction:column; }
   .stage { position:relative; inset:auto; flex:0 0 auto; height:min(62dvh,560px); }
   .figure { padding:0 56px; }
-  .arrow { width:38px; height:36px; } .prev { left:12px; } .next { right:12px; }
+  .arrow { width:38px; height:36px; } .prev { left:12px; border-radius:18px 10px 10px 18px; } .next { right:12px; border-radius:10px 18px 18px 10px; }
   .wordmark { height:34px; padding:0 16px; font-size:13px; }
   .panel { position:relative; inset:auto; width:auto; margin:0 10px 10px; flex:0 0 auto; border-radius:32px 32px 14px 14px; padding:24px 20px 16px; }
   .list { max-height:none; overflow:visible; }
