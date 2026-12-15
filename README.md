@@ -12,7 +12,7 @@ See how a garment fits when a retailer only shows it flat or on a hanger. Elsewe
 6. Choose **fal.ai** or **OpenRouter**, paste your API key, and select **Save settings**. Get a key from [fal.ai](https://fal.ai/dashboard/keys) or [OpenRouter](https://openrouter.ai/settings/keys).
 7. Open a clothing product page. Elsewear checks its gallery and searches other stockists if it has no model photos.
 
-Select **On-model** to open the gallery. Use **Compare** to see the original product photo beside the model. Arrow keys change photos. Escape closes the gallery. Each photo links to its stockist.
+Select **On-model** to open the gallery. Arrow keys change photos. Escape closes the gallery. Each photo links to its stockist.
 
 Turn off **Auto-check product pages** to search only when you click **Find on-model**. If the retailer already has model photos, use **Search anyway** in the toolbar popup. **Refresh** bypasses the 24-hour cache.
 

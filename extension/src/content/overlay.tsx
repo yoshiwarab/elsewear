@@ -3,52 +3,124 @@ import { createSignal, For } from 'solid-js';
 import { Dialog, DialogBackdrop, DialogClose, DialogContent } from '@ui-sdk/solid/dialog';
 import type { LookupState, PageProduct } from '../shared/types';
 
+// The faces register under Elsewear-only names so they never replace a page's own Inter Tight or Syncopate.
+const sans = `'Elsewear Inter Tight','Inter Tight',system-ui,-apple-system,'Segoe UI',sans-serif`;
+const display = `'Elsewear Syncopate','Syncopate',${sans}`;
+const red = '#db0907';
+
+// Daylight Double-Frost. Layer 0 (.backdrop) softens the page, layer 1 (.dialog) is pale frost, and layer 2 (.glass)
+// frosts whatever sits under it inside the dialog. Nothing between .dialog and a .glass plane may set opacity, filter,
+// mask or will-change: each would start a new backdrop root and the inner planes would stop blurring the photo.
 const styles = `
-:host { all:initial; font-family:Arial,Helvetica,sans-serif; color:#191918; font-size:14px; line-height:1.4; }
+:host { all:initial; font-family:${sans}; font-weight:400; color:#0a0a0a; font-size:14px; line-height:1.4; -webkit-font-smoothing:antialiased; }
 *,*::before,*::after { box-sizing:border-box; } [hidden] { display:none!important; }
-button,a { -webkit-tap-highlight-color:transparent; } button { font:inherit; color:inherit; cursor:pointer; } button:focus-visible,a:focus-visible { outline:2px solid #a45e3b; outline-offset:4px; }
-.pill-wrap { position:fixed; z-index:2147483645; display:flex; gap:1px; border:1px solid #d9d8d3; border-radius:30px; background:#fafaf8; box-shadow:0 3px 16px #00000012; overflow:hidden; }
-.pill { display:flex; align-items:center; gap:9px; min-height:42px; padding:9px 15px; background:transparent; border:0; white-space:nowrap; font-size:12px; letter-spacing:.02em; }
-.pill-wrap.ready { background:#20211f; border-color:#20211f; color:white; } .pill-wrap.muted { color:#6a6a64; }
-.mark { font-family:Georgia,serif; font-style:italic; font-size:18px; line-height:1; } .dot { width:5px; height:5px; background:currentColor; border-radius:50%; animation:pulse 1.5s infinite; }
-.dismiss { border:0; background:transparent; padding:0 12px 0 0; font-size:16px; } .pill-wrap button:focus-visible { outline-offset:-4px; border-radius:30px; } .pill:disabled { cursor:default; } @keyframes pulse { 50% { opacity:.25; } }
-.backdrop { position:fixed; inset:0; width:auto; height:auto; max-width:none; max-height:none; margin:0; padding:0; border:0; background:#151614b8; backdrop-filter:blur(8px); }
-.dialog { position:fixed; inset:0; margin:auto; border:0; padding:0; max-width:none; max-height:none; overflow:visible; color:inherit; width:min(1120px,calc(100% - 64px)); height:min(860px,calc(100dvh - 64px)); background:#f9f9f6; display:flex; flex-direction:column; box-shadow:0 24px 100px #0005; outline:0; }
+button,a { -webkit-tap-highlight-color:transparent; } button { font:inherit; color:inherit; cursor:pointer; margin:0; }
+button:focus-visible,a:focus-visible { outline:2px solid ${red}; outline-offset:3px; }
+
+.pill-wrap { position:fixed; z-index:2147483645; display:flex; align-items:center; border-radius:999px; color:#fff; background:rgba(24,24,26,.72); border:1px solid rgba(255,255,255,.14); backdrop-filter:blur(20px) saturate(1.2); -webkit-backdrop-filter:blur(20px) saturate(1.2); font-family:${sans}; transition:background-color .2s; }
+.pill-wrap.busy { background:rgba(92,92,94,.62); }
+.pill { display:flex; align-items:center; gap:10px; min-height:44px; padding:0 18px 0 16px; background:transparent; border:0; border-radius:999px; white-space:nowrap; font-size:14px; letter-spacing:-.005em; }
+.pill:disabled { cursor:default; }
+.pill-wrap button:focus-visible { outline-offset:-3px; }
+.mark { font-family:${display}; font-size:16px; line-height:1; letter-spacing:-.04em; margin-top:-2px; }
+.ready .mark { color:#ff3b30; }
+.muted .mark, .muted .label { color:rgba(255,255,255,.62); } .muted .action { color:#fff; }
+.dot { width:6px; height:6px; margin:0 2px; background:#fff; border-radius:50%; animation:pulse 1.4s ease-in-out infinite; }
+.minis { display:flex; gap:3px; margin:0 -11px 0 2px; }
+.minis img { display:block; width:22px; height:30px; object-fit:cover; border-radius:4px; border:1px solid rgba(255,255,255,.85); background:#e8e8e5; }
+.dismiss { display:grid; place-items:center; width:30px; height:30px; margin:0 7px 0 -8px; border:0; border-radius:50%; background:rgba(255,255,255,.14); color:#fff; font-size:16px; line-height:1; }
+.dismiss:hover { background:rgba(255,255,255,.22); }
+@keyframes pulse { 50% { opacity:.25; } }
+
+.backdrop { position:fixed; inset:0; width:auto; height:auto; max-width:none; max-height:none; margin:0; padding:0; border:0; background:rgba(20,20,20,.18); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+.dialog { position:fixed; inset:0; margin:auto; border:0; padding:0; max-width:none; max-height:none; overflow:hidden; outline:0; width:min(1120px,calc(100% - 64px)); height:min(736px,calc(100dvh - 64px)); border-radius:18px; color:#0a0a0a; background:rgba(232,232,229,.56); backdrop-filter:blur(16px) saturate(1.1); -webkit-backdrop-filter:blur(16px) saturate(1.1); box-shadow:inset 0 0 0 1px rgba(255,255,255,.65); font-family:${sans}; }
 .dialog::backdrop { background:transparent; }
-.header { display:flex; align-items:center; justify-content:space-between; padding:21px 26px; border-bottom:1px solid #ddddd6; gap:16px; }
-.brand { font-family:Georgia,'Times New Roman',serif; font-size:25px; letter-spacing:-1px; } .brand i { font-weight:normal; } .eyebrow { font-size:9px; letter-spacing:.17em; text-transform:uppercase; color:#76766e; margin-top:3px; }
-.tools { display:flex; align-items:center; gap:9px; } .tool { border:1px solid #d1d1c9; background:transparent; padding:8px 12px; font-size:11px; } .tool[aria-pressed=true] { background:#22231f; border-color:#22231f; color:#fff; } .close { font-size:23px; line-height:1; border:0; background:transparent; padding:5px 3px 5px 12px; }
-.stage { position:relative; flex:1; min-height:0; padding:18px 52px; display:flex; align-items:stretch; justify-content:center; gap:12px; background:#eeefea; }
-.figure { margin:0; min-width:0; flex:1; display:flex; flex-direction:column; align-items:center; gap:8px; } .figure img { display:block; width:100%; min-height:0; flex:1; object-fit:contain; }
-.caption { flex-shrink:0; font-size:9px; letter-spacing:.16em; color:#77786e; text-transform:uppercase; } .arrow { position:absolute; top:50%; transform:translateY(-50%); background:#fafaf8e8; border:1px solid #d6d7ce; width:32px; height:40px; font-size:21px; } .prev { left:12px; } .next { right:12px; }
-.details { padding:16px 26px 12px; display:flex; justify-content:space-between; gap:24px; align-items:flex-start; } .product { font-family:Georgia,serif; font-size:18px; font-weight:normal; margin:0 0 4px; } .note { margin:4px 0 0; font-size:11px; color:#77776f; max-width:540px; } .source { color:#272820; font-size:11px; text-decoration:none; border-bottom:1px solid #b4b4a9; padding-bottom:2px; white-space:nowrap; } .view { font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:#6b6c62; margin-top:9px; text-align:right; }
-.footer { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:0 26px 20px; } .thumbs { display:flex; gap:7px; overflow:auto; padding:4px; margin:-4px; } .thumb { flex-shrink:0; background:#efefea; border:1px solid transparent; padding:2px; width:44px; height:54px; } .thumb[aria-current=true] { border-color:#2a2b24; } .thumb img { width:100%; height:100%; object-fit:cover; } .count { font-size:10px; color:#77776d; white-space:nowrap; }
-.error { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); padding:12px; background:#f9f9f6; text-align:center; font-size:12px; }
-@media(max-width:640px) { .dialog { width:calc(100% - 20px); height:calc(100dvh - 20px); } .header { padding:16px; } .brand { font-size:22px; } .tools { gap:6px; } .tool { padding:7px 9px; } .stage { padding:14px 34px; gap:5px; } .arrow { width:25px; } .prev { left:4px; } .next { right:4px; } .details { padding:14px 16px; gap:10px; } .product { font-size:16px; } .footer { padding:0 16px 16px; } }
-@media(prefers-reduced-motion:reduce) { .dot { animation:none; } }
+.glass { backdrop-filter:blur(32px) saturate(1.2); -webkit-backdrop-filter:blur(32px) saturate(1.2); background:linear-gradient(rgba(255,255,255,.30),transparent 55%),rgba(255,255,255,.60); box-shadow:inset 0 0 0 1px rgba(0,0,0,.09); color:#0a0a0a; }
+
+.stage { position:absolute; inset:0 328px 0 0; display:flex; align-items:center; justify-content:center; }
+.figure { margin:0; height:100%; width:100%; display:flex; align-items:center; justify-content:center; padding:0 72px; }
+.figure img { display:block; height:100%; width:auto; max-width:100%; object-fit:contain; border-left:1px solid rgba(0,0,0,.05); border-right:1px solid rgba(0,0,0,.05); background:rgba(255,255,255,.35); }
+.wordmark { position:absolute; top:14px; left:14px; display:flex; align-items:center; height:38px; padding:0 22px; border-radius:999px; font-family:${display}; font-size:15px; letter-spacing:-.02em; line-height:1; }
+.arrow { position:absolute; top:50%; translate:0 -50%; display:grid; place-items:center; width:38px; height:38px; padding:0 0 2px; border:0; border-radius:50%; font-size:20px; line-height:1; transition:background-color .2s; }
+.arrow:hover { background:linear-gradient(rgba(255,255,255,.4),transparent 55%),rgba(255,255,255,.8); }
+.prev { left:20px; } .next { right:20px; }
+.caption { position:absolute; left:20px; bottom:16px; margin:0; font-size:12.5px; color:rgba(10,10,10,.65); }
+.caption b { font-weight:400; color:#0a0a0a; }
+.error { position:absolute; left:50%; top:50%; translate:-50% -50%; max-width:280px; padding:14px 18px; border-radius:14px; text-align:center; font-size:13px; }
+
+.tools { position:absolute; top:14px; right:14px; display:flex; align-items:center; gap:4px; height:44px; padding:0 4px 0 18px; border-radius:999px; }
+.refresh { border:0; background:transparent; padding:6px 8px 6px 0; font-size:13.5px; transition:color .2s; } .refresh:hover { color:${red}; }
+.close { display:grid; place-items:center; width:34px; height:34px; border:0; border-radius:50%; padding:0; background:rgba(10,10,10,.07); font-size:17px; line-height:1; transition:background-color .2s; } .close:hover { background:rgba(10,10,10,.13); }
+
+.panel { position:absolute; top:66px; right:14px; bottom:14px; width:300px; display:flex; flex-direction:column; border-radius:14px; padding:18px 18px 16px; }
+.product { margin:0; padding:0 0 14px; font-size:13px; font-weight:400; color:rgba(10,10,10,.75); line-height:1.35; border-bottom:1px solid rgba(0,0,0,.09); }
+.list { flex:1; min-height:0; overflow:auto; margin:0 -6px; padding:0 6px; scrollbar-width:thin; }
+.thumb { display:flex; align-items:center; gap:14px; width:100%; padding:9px 0; border:0; border-bottom:1px solid rgba(0,0,0,.09); background:transparent; text-align:left; }
+.thumb img { flex-shrink:0; display:block; width:32px; height:40px; object-fit:cover; border-radius:4px; background:rgba(255,255,255,.6); outline:1px solid rgba(0,0,0,.06); outline-offset:0; transition:outline-color .2s; }
+.thumb[aria-current=true] img { outline:1.5px solid ${red}; outline-offset:2px; }
+.thumb:focus-visible { outline-offset:-2px; border-radius:6px; }
+.domain { display:block; font-size:19px; line-height:1.15; letter-spacing:-.02em; color:#0a0a0a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color .2s; }
+.thumb > span { min-width:0; }
+.thumb:hover .domain, .thumb[aria-current=true] .domain { color:${red}; }
+.view { display:block; margin-top:3px; font-size:11.5px; color:rgba(10,10,10,.58); }
+.meta { padding-top:16px; }
+.model-note { margin:0 0 6px; font-size:15px; line-height:1.3; color:#0a0a0a; }
+.note { margin:0 0 14px; font-size:11px; letter-spacing:-.005em; line-height:1.45; color:rgba(10,10,10,.58); }
+.source-row { padding-top:12px; border-top:1px solid rgba(0,0,0,.09); }
+.source { color:#0a0a0a; font-size:12.5px; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; transition:color .2s; } .source:hover { color:${red}; }
+
+@media (max-width:820px) {
+  .dialog { width:calc(100% - 20px); height:calc(100dvh - 20px); overflow:auto; display:flex; flex-direction:column; }
+  .stage { position:relative; inset:auto; flex:0 0 auto; height:min(62dvh,560px); }
+  .figure { padding:0 56px; }
+  .arrow { width:34px; height:34px; } .prev { left:12px; } .next { right:12px; }
+  .wordmark { height:34px; padding:0 16px; font-size:13px; }
+  .tools { height:40px; padding-left:14px; } .close { width:30px; height:30px; }
+  .panel { position:relative; inset:auto; width:auto; margin:0 10px 10px; flex:0 0 auto; }
+  .list { max-height:none; overflow:visible; }
+}
+@media (prefers-reduced-motion:reduce) { .dot { animation:none; } *,*::before,*::after { transition:none!important; } }
 `;
 
-type PillView = { label: string; tone?: 'ready' | 'muted'; busy?: boolean; retry?: boolean; hidden?: boolean; title?: string };
+const fontFiles = [
+  { family: 'Elsewear Inter Tight', file: 'fonts/inter-tight-400-latin.woff2' },
+  { family: 'Elsewear Syncopate', file: 'fonts/syncopate-400-latin.woff2' },
+];
+let fontsLoaded = false;
+// @font-face inside a shadow root is ignored, so the faces go on the page's FontFaceSet, loaded from the extension.
+function loadFonts(): void {
+  if (fontsLoaded) return;
+  fontsLoaded = true;
+  try {
+    for (const { family, file } of fontFiles) {
+      const face = new FontFace(family, `url("${chrome.runtime.getURL(file)}") format("woff2")`, { weight: '400', style: 'normal', display: 'swap' });
+      document.fonts.add(face);
+      void face.load().catch(() => undefined);
+    }
+  } catch { /* Not running as an extension (tests), or the page blocks FontFace: the system fallback is fine. */ }
+}
+
+type PillView = { label: string; action?: string; tone?: 'ready' | 'muted' | 'busy'; busy?: boolean; retry?: boolean; hidden?: boolean; title?: string };
 const pillViews: { [S in LookupState['status']]: (state: Extract<LookupState, { status: S }>) => PillView } = {
   idle: () => ({ label: 'Find on-model' }),
   needs_key: () => ({ label: 'Elsewear: Add key' }),
-  checking_gallery: () => ({ label: 'Checking photos', busy: true }),
-  searching_stockists: () => ({ label: 'Finding stockists', busy: true }),
-  verifying_matches: () => ({ label: 'Verifying photos', busy: true }),
+  checking_gallery: () => ({ label: 'Checking photos', tone: 'busy', busy: true }),
+  searching_stockists: () => ({ label: 'Finding stockists', tone: 'busy', busy: true }),
+  verifying_matches: () => ({ label: 'Verifying photos', tone: 'busy', busy: true }),
   has_model_already: () => ({ label: '', hidden: true }),
   ready: state => ({ label: `On-model (${state.matches.length})`, tone: 'ready' }),
-  no_matches: state => ({ label: 'No on-model shots · Retry ↻', tone: 'muted', retry: true, title: state.reason }),
-  error: state => ({ label: 'Couldn’t check · Retry ↻', tone: 'muted', retry: true, title: state.message }),
+  no_matches: state => ({ label: 'No on-model shots', action: 'Retry ↻', tone: 'muted', retry: true, title: state.reason }),
+  error: state => ({ label: 'Couldn’t check', action: 'Retry ↻', tone: 'muted', retry: true, title: state.message }),
 };
 const pillView = (state: LookupState): PillView => (pillViews[state.status] as (state: LookupState) => PillView)(state);
-const pad = (value: number) => String(value).padStart(2, '0');
 const navigationKeys: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
 
 export type Overlay = { update(state: LookupState): void; open(): void; destroy(): void };
 export function mountOverlay(product: PageProduct, gallery: Element | null, actions: { search: (force: boolean) => void; settings: () => void }): Overlay {
+  loadFonts();
   const host = document.createElement('div');
   host.id = 'elsewear-extension';
-  host.style.cssText = 'all:initial!important;font-family:Arial,Helvetica,sans-serif!important;font-size:14px!important;line-height:1.4!important;color:#191918!important;position:fixed!important;inset:0 auto auto 0!important;width:0!important;height:0!important;z-index:2147483647!important;';
+  host.style.cssText = 'all:initial!important;font-family:system-ui,sans-serif!important;font-size:14px!important;line-height:1.4!important;color:#0a0a0a!important;position:fixed!important;inset:0 auto auto 0!important;width:0!important;height:0!important;z-index:2147483647!important;';
   const shadow = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style'); style.textContent = styles;
   const root = document.createElement('div');
@@ -57,7 +129,6 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
   const [state, setState] = createSignal<LookupState>({ status: 'idle' });
   const [opened, setOpened] = createSignal(false);
   const [selected, setSelected] = createSignal(0);
-  const [compare, setCompare] = createSignal(false);
   const [dismissed, setDismissed] = createSignal(false);
   const [photoFailed, setPhotoFailed] = createSignal(false);
   const [place, setPlace] = createSignal({ top: 'auto', bottom: '24px', right: '24px' });
@@ -103,42 +174,46 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
             else actions.search(status === 'no_matches');
           }}>
             {view().busy ? <span class="dot" aria-hidden="true" /> : <span class="mark" aria-hidden="true">e</span>}
-            <span class="label">{view().label}</span>
+            <span class="label">{view().label}{view().action ? <> · <span class="action">{view().action}</span></> : null}</span>
+            <span class="minis" aria-hidden="true" hidden={!matches().length}>
+              <For each={matches().slice(0, 3)}>{item => <img src={item.imageUrl} alt="" referrerpolicy="no-referrer" />}</For>
+            </span>
           </button>
           <button class="dismiss" aria-label="Dismiss Elsewear" type="button" hidden={!view().retry} onClick={() => setDismissed(true)}>×</button>
         </div>
         <Dialog open={opened()} onOpenChange={next => setOpened(next)} container={root}>
           <DialogBackdrop class="backdrop" />
           <DialogContent class="dialog" aria-label="On-model gallery" initialFocus={() => closeButton}>
-            <header class="header">
-              <div><div class="brand">Else<i>wear</i></div><div class="eyebrow">A different point of view</div></div>
-              <div class="tools">
-                <button class="tool compare" aria-pressed={compare() ? 'true' : 'false'} type="button" onClick={() => setCompare(value => !value)}>Compare</button>
-                <button class="tool refresh" type="button" onClick={event => { if (!event.isTrusted) return; setOpened(false); actions.search(true); }}>Refresh</button>
-                <DialogClose ref={element => { closeButton = element; }} class="close" aria-label="Close gallery">×</DialogClose>
-              </div>
-            </header>
             <div class="stage">
-              <figure class="figure flat" hidden={!compare()}><img src={product.galleryImages[0]} alt="Original retailer product photo" referrerpolicy="no-referrer" /><figcaption class="caption">At the retailer</figcaption></figure>
-              <figure class="figure model"><img src={match()?.imageUrl} alt="Verified on-model photo" referrerpolicy="no-referrer" onError={() => setPhotoFailed(true)} onLoad={() => setPhotoFailed(false)} /><figcaption class="caption">On the model</figcaption></figure>
-              <button class="arrow prev" aria-label="Previous photo" type="button" hidden={matches().length < 2} onClick={() => move(-1)}>‹</button>
-              <button class="arrow next" aria-label="Next photo" type="button" hidden={matches().length < 2} onClick={() => move(1)}>›</button>
-              <div class="error" role="status" hidden={!photoFailed()}>Photo unavailable. View it at the stockist using the link below.</div>
+              <figure class="figure model">
+                <img src={match()?.imageUrl} alt="Verified on-model photo" referrerpolicy="no-referrer" onError={() => setPhotoFailed(true)} onLoad={() => setPhotoFailed(false)} />
+              </figure>
+              <div class="wordmark glass" aria-label="Elsewear" role="img">eLSEWEaR</div>
+              <button class="arrow prev glass" aria-label="Previous photo" type="button" hidden={matches().length < 2} onClick={() => move(-1)}>‹</button>
+              <button class="arrow next glass" aria-label="Next photo" type="button" hidden={matches().length < 2} onClick={() => move(1)}>›</button>
+              <p class="caption">On the model{match()?.view ? <> · <b>{match()?.view}</b></> : null}</p>
+              <div class="error glass" role="status" hidden={!photoFailed()}>Photo unavailable. View it at the stockist using the link beside it.</div>
             </div>
-            <div class="details">
-              <div><h2 class="product">{[product.brand, product.title].filter(Boolean).join(' / ')}</h2><p class="note model-note">{match()?.modelNote ?? ''}</p><p class="note">AI-verified match. Compare the details before you buy.</p></div>
-              <div><a class="source" target="_blank" rel="noopener noreferrer" href={match()?.sourcePageUrl}>{match() ? `via ${match()?.sourceDomain} ↗` : ''}</a><div class="view">{match()?.view}</div></div>
+            <div class="tools glass">
+              <button class="refresh" type="button" onClick={event => { if (!event.isTrusted) return; setOpened(false); actions.search(true); }}>Refresh</button>
+              <DialogClose ref={element => { closeButton = element; }} class="close" aria-label="Close gallery">×</DialogClose>
             </div>
-            <footer class="footer">
-              <div class="thumbs" aria-label="Photo thumbnails">
+            <aside class="panel glass">
+              <h2 class="product">{[product.brand, product.title].filter(Boolean).join(' / ')}</h2>
+              <div class="list" role="group" aria-label="Photos by stockist">
                 <For each={matches()}>{(item, index) => (
                   <button class="thumb" type="button" aria-label={`View photo ${index() + 1}`} aria-current={index() === selected() ? 'true' : 'false'} onClick={() => select(index())}>
                     <img src={item.imageUrl} alt={item.view} referrerpolicy="no-referrer" />
+                    <span><span class="domain">{item.sourceDomain}</span><span class="view">{item.view}</span></span>
                   </button>
                 )}</For>
               </div>
-              <span class="count">{`${pad(selected() + 1)} / ${pad(matches().length)}`}</span>
-            </footer>
+              <div class="meta">
+                <p class="model-note" hidden={!match()?.modelNote}>{match()?.modelNote ?? ''}</p>
+                <p class="note">AI-verified match. Compare the details before you buy.</p>
+                <div class="source-row"><a class="source" target="_blank" rel="noopener noreferrer" href={match()?.sourcePageUrl}>{match() ? `via ${match()?.sourceDomain} ↗` : ''}</a></div>
+              </div>
+            </aside>
           </DialogContent>
         </Dialog>
       </>
