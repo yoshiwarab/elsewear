@@ -2,7 +2,6 @@ import { render } from '@solidjs/web';
 import { createSignal, onCleanup } from 'solid-js';
 import { Field, FieldDescription, FieldLabel } from '@ui-sdk/solid/field';
 import { Input } from '@ui-sdk/solid/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/solid/select';
 import { Switch, SwitchThumb } from '@ui-sdk/solid/switch';
 import { z } from 'zod';
 import { getSettings, productReplySchema, settingsSchema, type LookupState, type PageProduct, type ProviderId, type Settings } from '../shared/types';
@@ -13,20 +12,20 @@ const providers: { value: ProviderId; label: string; keysUrl: string }[] = [
 ];
 const providerIdSchema = settingsSchema.shape.provider;
 
-type View = { status: string; primary: string; busy?: boolean };
+type View = { status: string; primary: string; arrow?: string; busy?: boolean };
 const views: { [S in LookupState['status']]: (state: Extract<LookupState, { status: S }>) => View } = {
-  idle: () => ({ status: 'See how this garment looks on a person.', primary: 'Find on-model shots ↗' }),
-  needs_key: () => ({ status: 'Add your provider key below to start.', primary: 'Add API key ↓' }),
+  idle: () => ({ status: 'See how this garment looks on a person.', primary: 'Find on-model shots', arrow: '↗' }),
+  needs_key: () => ({ status: 'Add your provider key below to start.', primary: 'Add API key', arrow: '↓' }),
   checking_gallery: () => ({ status: 'Checking the retailer’s product photos…', primary: 'Checking photos…', busy: true }),
   searching_stockists: () => ({ status: 'Looking for this garment at other stockists…', primary: 'Finding stockists…', busy: true }),
   verifying_matches: state => ({ status: `Comparing ${state.candidateCount} photos from ${state.stockistCount} stockists…`, primary: 'Verifying photos…', busy: true }),
-  has_model_already: () => ({ status: 'This retailer already has on-model photos.', primary: 'Search anyway ↗' }),
-  ready: state => ({ status: `${state.matches.length} verified on-model ${state.matches.length === 1 ? 'photo' : 'photos'} found.`, primary: 'Open gallery ↗' }),
-  no_matches: state => ({ status: state.reason, primary: 'Refresh ↻' }),
-  error: state => ({ status: state.message, primary: 'Retry ↻' }),
+  has_model_already: () => ({ status: 'This retailer already has on-model photos.', primary: 'Search anyway', arrow: '↗' }),
+  ready: state => ({ status: `${state.matches.length} verified on-model ${state.matches.length === 1 ? 'photo' : 'photos'} found.`, primary: 'Open gallery', arrow: '↗' }),
+  no_matches: state => ({ status: state.reason, primary: 'Refresh', arrow: '↻' }),
+  error: state => ({ status: state.message, primary: 'Retry', arrow: '↻' }),
 };
 const viewFor = (state: LookupState): View => (views[state.status] as (state: LookupState) => View)(state);
-const noProduct: View = { status: 'Open a clothing product page to begin.', primary: 'Find on-model shots ↗', busy: true };
+const noProduct: View = { status: 'Open a clothing product page to begin.', primary: 'Find on-model shots', arrow: '↗', busy: true };
 
 function Popup() {
   const [provider, setProvider] = createSignal<ProviderId>('fal');
@@ -99,15 +98,33 @@ function Popup() {
   chrome.storage.onChanged.addListener(onStorage);
   onCleanup(() => { clearInterval(poll); clearTimeout(saveTimer); chrome.storage.onChanged.removeListener(onStorage); });
 
+  function chooseProvider(next: ProviderId): void {
+    if (next === provider()) return;
+    setProvider(next); setApiKey(''); flash('Add a key for this provider');
+  }
+  function onProviderKey(event: KeyboardEvent): void {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const index = providers.findIndex(item => item.value === provider());
+    const step = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+    const next = providers[(index + step + providers.length) % providers.length];
+    if (!next) return;
+    chooseProvider(next.value);
+    const group = event.currentTarget;
+    if (group instanceof HTMLElement) group.querySelector<HTMLButtonElement>(`[data-value="${next.value}"]`)?.focus();
+  }
+
   return (
     <>
-      <header><div class="wordmark">Else<i>wear</i><span aria-hidden="true">↗</span></div><p>A different point of view.</p></header>
+      <header><div class="wordmark" aria-label="Elsewear" role="img">eLSEWEaR</div><span class="header-arrow" aria-hidden="true">↗</span></header>
       <main>
         <section class="product-section">
           <div class="eyebrow">On this page</div>
           <h1>{product() ? [product()?.brand, product()?.title].filter(Boolean).join(' / ') : 'Find your next point of view.'}</h1>
           <p class="status" role="status">{view().status}</p>
-          <button class="primary" type="button" disabled={view().busy} onClick={() => { void primary(); }}>{view().primary}</button>
+          <button class="primary" type="button" disabled={view().busy} onClick={() => { void primary(); }}>
+            <span>{view().primary}</span><span class="primary-arrow" aria-hidden="true">{view().arrow ?? ''}</span>
+          </button>
         </section>
         <Field class="toggle-row">
           <span><FieldLabel>Auto-check product pages</FieldLabel><FieldDescription>Search when the gallery has no model photos.</FieldDescription></span>
@@ -122,23 +139,23 @@ function Popup() {
             event.preventDefault();
             void persist({ provider: provider(), apiKey: apiKey().trim(), autoDetect: autoDetect() }).catch(() => flash('Could not save'));
           }}>
-            <Field>
-              <FieldLabel>Provider</FieldLabel>
-              <Select items={providers} value={provider()} onValueChange={next => {
-                const parsed = providerIdSchema.safeParse(next);
-                if (!parsed.success || parsed.data === provider()) return;
-                setProvider(parsed.data); setApiKey(''); flash('Add a key for this provider');
-              }}>
-                <SelectTrigger><SelectValue /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></SelectTrigger>
-                <SelectContent>{providers.map(item => <SelectItem value={item.value}>{item.label}</SelectItem>)}</SelectContent>
-              </Select>
-            </Field>
-            <Field>
+            <div class="provider-row">
+              <span id="provider-label">Provider</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="provider-label" onKeyDown={onProviderKey}>
+                {providers.map(item => (
+                  <button type="button" role="radio" data-value={item.value} aria-checked={provider() === item.value ? 'true' : 'false'} tabindex={provider() === item.value ? 0 : -1} onClick={() => {
+                    const parsed = providerIdSchema.safeParse(item.value);
+                    if (parsed.success) chooseProvider(parsed.data);
+                  }}>{item.label}</button>
+                ))}
+              </div>
+            </div>
+            <Field class="key-field">
               <div class="label-row"><FieldLabel>API key</FieldLabel><a href={keysUrl()} target="_blank" rel="noopener noreferrer">Get a key ↗</a></div>
               <Input ref={element => { keyInput = element; }} type="password" autocomplete="off" spellcheck={false} placeholder="Paste your API key" value={apiKey()} onValueChange={setApiKey} />
               <FieldDescription class="hint">Stored only in this browser. Product photos and details go to your provider when you search.</FieldDescription>
             </Field>
-            <div class="save-row"><button class="secondary" type="submit">Save settings</button><span class="save-status" role="status">{saveStatus()}</span></div>
+            <div class="save-row"><button class="save" type="submit">Save settings</button><span class="save-status" role="status">{saveStatus()}</span></div>
           </form>
         </section>
         <footer><span>{cacheCount()} cached products · 24h</span><button type="button" onClick={() => { void clearCache(); }}>Clear cache</button></footer>

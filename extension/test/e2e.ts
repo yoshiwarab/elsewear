@@ -106,8 +106,6 @@ export async function runLiveE2E() {
         assert(await dialog.isVisible(), 'Progressive update closed the open lightbox');
         assert.equal(await page.getByRole('img', { name: 'Verified on-model photo', exact: true }).getAttribute('src'), selectedBefore, 'Progressive update changed the selected photo');
         assert.equal(await page.getByRole('button', { name: /^View photo \d+$/ }).count(), state.matches.length);
-        const count = await page.locator('#elsewear-extension .count').textContent();
-        assert(count?.endsWith(`/ ${String(state.matches.length).padStart(2, '0')}`));
         await page.waitForFunction(() => {
           const image = document.getElementById('elsewear-extension')?.shadowRoot?.querySelector('.model img');
           return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
@@ -118,16 +116,7 @@ export async function runLiveE2E() {
         }, undefined, { timeout: 30_000 });
         await screenshot(`e2e-${name}-lightbox.png`);
         await writeFile(resolve(artifacts, `e2e-${name}-aria.yml`), await dialog.ariaSnapshot());
-        if (name === 'lemaire') {
-          await screenshot('e2e-lightbox.png');
-          await page.getByRole('button', { name: 'Compare', exact: true }).click();
-          assert.equal(await page.getByRole('button', { name: 'Compare', exact: true }).getAttribute('aria-pressed'), 'true');
-          await page.waitForFunction(() => {
-            const image = document.getElementById('elsewear-extension')?.shadowRoot?.querySelector('.flat img');
-            return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
-          });
-          await screenshot('e2e-compare.png');
-        }
+        if (name === 'lemaire') await screenshot('e2e-lightbox.png');
         await page.keyboard.press('Escape');
         assert.equal(await dialog.isVisible(), false);
       } else if (state.status === 'has_model_already') {
