@@ -59,7 +59,7 @@ button:focus-visible,a:focus-visible { outline:2px solid ${red}; outline-offset:
 .figure { margin:0; height:100%; width:100%; display:flex; align-items:center; justify-content:center; padding:0 72px; }
 .figure img { display:block; height:100%; width:auto; max-width:100%; object-fit:contain; border-left:1px solid rgba(0,0,0,.05); border-right:1px solid rgba(0,0,0,.05); background:rgba(255,255,255,.35); }
 .wordmark { position:absolute; top:14px; left:14px; display:flex; align-items:center; height:38px; padding:0 22px; border-radius:999px; font-family:${display}; font-size:15px; letter-spacing:-.02em; line-height:1; }
-.arrow { position:absolute; top:50%; translate:0 -50%; display:grid; place-items:center; width:48px; height:36px; padding:0; border:0; color:#0a0a0a; transition:color .2s, background-color .2s; }
+.arrow { position:absolute; top:50%; translate:0 -50%; display:grid; place-items:center; width:42px; height:40px; padding:0; border:0; color:#0a0a0a; transition:color .2s, background-color .2s; }
 .arrow:hover { color:${red}; background:linear-gradient(rgba(255,255,255,.4),transparent 55%),rgba(255,255,255,.8); }
 .arrow:focus-visible { outline:0; box-shadow:inset 0 0 0 2px ${red}; }
 .arrow svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
@@ -98,7 +98,7 @@ button:focus-visible,a:focus-visible { outline:2px solid ${red}; outline-offset:
   .dialog { width:calc(100% - 20px); height:calc(100dvh - 20px); overflow:auto; display:flex; flex-direction:column; }
   .stage { position:relative; inset:auto; flex:0 0 auto; height:min(62dvh,560px); }
   .figure { padding:0 56px; }
-  .arrow { width:44px; height:32px; } .prev { left:12px; } .next { right:12px; }
+  .arrow { width:38px; height:36px; } .prev { left:12px; } .next { right:12px; }
   .wordmark { height:34px; padding:0 16px; font-size:13px; }
   .panel { position:relative; inset:auto; width:auto; margin:0 10px 10px; flex:0 0 auto; }
   .list { max-height:none; overflow:visible; }
