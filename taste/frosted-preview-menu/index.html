@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Frosted preview menu</title>
+<!-- Fonts the items use. Load them here, not inside templates: @font-face in a shadow root is ignored. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400&family=Syncopate:wght@400&display=swap">
+<style>
+  /* The canvas around the pieces: dark, because every piece sits on a dark or mid-grey page. */
+  :root { --canvas: #141414; --canvas-ink: #8a8a8a; --canvas-ink-strong: #ededed; --canvas-panel: rgba(28,28,28,.92); --canvas-line: rgba(255,255,255,.1); }
+  /* The taste's values, named by role. Pieces use these, so they can be lifted in one go. */
+  :root {
+    --taste-ground: #000;
+    --taste-ground-grid: #8e8c8e;
+    --taste-glass: rgba(255,255,255,.25);
+    --taste-frost: blur(22px);
+    --taste-ink: #fff;
+    --taste-ink-current: #0a0a0a;
+    --taste-line: rgba(0,0,0,.3);
+    --taste-accent: #db0907;
+    --taste-display: 'Syncopate', sans-serif;
+    --taste-sans: 'Inter Tight', system-ui, sans-serif;
+    --taste-radius: 14px;
+    --taste-ease: cubic-bezier(.3,0,.2,1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · FROSTED PREVIEW MENU
+Source:   Are.na block 9309327, an animated GIF (600×896, 157 frames at 10 fps, 15.7 s): a phone-width
+          screen capture of a studio site's menu · captured 2026-12-14. Sizes are GIF pixels, read as ≈1× CSS px.
+          source.gif is the reference: not committed, remove it before sharing.
+Feels:    a frosted menu floating over a full-bleed page; light white type, one wide unicase mark, one red; the page is the colour
+Rules:    - Glass is white at 25% over a 22px blur and nothing else: no border, no shadow; it reads #434243 on black, #a8a6a8 on grey
+          - Ink #fff on glass; the current page turns #0a0a0a and hover turns #db0907 in 200ms; no other colour in the chrome
+          - Mark: Syncopate 400 unicase at 50/50, tracking -0.08em, centred; links Inter Tight 400 at 36/45, labels 22, small 15
+          - Bar 48 tall, fully round: two pills joined by a liquid neck at the avatar; panels radius 14, sitting 6 below the bar
+          - Links fill a left column ≈ 63% of the panel over 1px rgba(0,0,0,.3) rules; an arch picture fills the rest to the floor
+          - Hovering a link previews its page behind the glass in a 200ms crossfade; the bar label fades out, the new one rises 6px
+Swaps:    the source's SF-like grotesk → Inter Tight; its wide unicase display face → Syncopate (both open licence)
+Avoid:    borders or shadows on glass, weights above 400, letter-spaced caps in the grotesk, opaque panels, coloured chrome beyond the one red
+-->
+
+<!-- Source: shown once, whole. -->
+<template id="source" data-name="Source · the GIF, 600×896, Are.na block 9309327" data-w="640">
+  <style>
+    :host { display: block; background: #1a1a1a; color: #8a8a8a; font: 13px/18px var(--taste-sans); }
+    .wrap { padding: 20px; }
+    img { display: block; width: 600px; height: 896px; }
+    p { margin: 12px 0 0; }
+  </style>
+  <div class="wrap">
+    <img src="source.gif" width="600" height="896" alt="Screen capture: a frosted menu over a page whose ground changes as links are hovered">
+    <p>Animated GIF, 600×896, 157 frames at 10 fps (15.7 s). are.na/block/9309327 · reference only, not committed.</p>
+  </div>
+</template>
+
+<!-- Palette -->
+<template id="palette" data-name="Palette · the page is the colour, the chrome is glass, white and one red" data-w="680">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 13px/18px var(--taste-sans); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 120px; border-radius: var(--taste-radius); overflow: hidden; }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 18px; margin-top: 22px; }
+    .keys i { display: block; width: 100%; height: 26px; border-radius: 6px; margin-bottom: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+    .role { color: rgba(255,255,255,.55); }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:30;background:#8e8c8e"></div><div style="flex:22;background:#000"></div><div style="flex:12;background:#6e6c6e"></div><div style="flex:11;background:#434243"></div><div style="flex:9;background:#a8a6a8"></div><div style="flex:5;background:#fff"></div><div style="flex:3;background:#d96e28"></div><div style="flex:3;background:#71692c"></div><div style="flex:2;background:#0a0a0a"></div><div style="flex:2;background:#db0907"></div><div style="flex:1;background:#225b31"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#8e8c8e"></i>#8e8c8e<div class="role">page · grid ground, 1px dark lines</div></div>
+      <div><i style="background:#000"></i>#000000<div class="role">page · black ground</div></div>
+      <div><i style="background:#6e6c6e"></i>#6e6c6e<div class="role">page · greyscale photo, blurred</div></div>
+      <div><i style="background:#71692c"></i>#71692c<div class="role">page · olive field photo</div></div>
+      <div><i style="background:#434243"></i>#434243<div class="role">glass on black (white 25%)</div></div>
+      <div><i style="background:#a8a6a8"></i>#a8a6a8<div class="role">glass on grid grey</div></div>
+      <div><i style="background:#fff"></i>#ffffff<div class="role">ink · every label on glass</div></div>
+      <div><i style="background:#0a0a0a"></i>#0a0a0a<div class="role">ink · current page, current language</div></div>
+      <div><i style="background:#db0907"></i>#db0907<div class="role">accent · link hover only</div></div>
+      <div><i style="background:#d96e28"></i>#d96e28<div class="role">arch picture's warm ground</div></div>
+      <div><i style="background:#225b31"></i>#225b31<div class="role">page numerals, under the glass</div></div>
+      <div><i style="background:rgba(0,0,0,.3)"></i>rgba(0,0,0,.3)<div class="role">rules between link rows</div></div>
+    </div>
+  </div>
+</template>
+
+<!-- Fonts -->
+<template id="fonts" data-name="Fonts · a wide unicase mark and a light grotesk, both 400" data-w="640">
+  <style>
+    :host { display: block; background: #434243; color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { padding: 28px; display: grid; gap: 26px; }
+    .fam { display: grid; grid-template-columns: auto 1fr; gap: 8px 26px; align-items: end; }
+    .aa { font-size: 104px; line-height: .8; }
+    .disp .aa { font-family: var(--taste-display); letter-spacing: -0.08em; }
+    .set { font-size: 15px; line-height: 22px; color: rgba(255,255,255,.7); word-break: break-all; }
+    .disp .set { font-family: var(--taste-display); font-size: 14px; letter-spacing: -0.02em; }
+    .w { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0 8px; border-top: 1px solid var(--taste-line); border-bottom: 1px solid var(--taste-line); font-size: 24px; }
+    .disp .w { font-family: var(--taste-display); letter-spacing: -0.08em; }
+    .w span { font: 13px var(--taste-sans); letter-spacing: 0; color: rgba(255,255,255,.7); }
+    .name { grid-column: 1 / -1; font-size: 13px; color: rgba(255,255,255,.7); }
+  </style>
+  <div class="card">
+    <div class="fam disp">
+      <div class="aa">aM</div>
+      <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 -</div>
+      <div class="w">TaILOR 2-4-6 <span>400 · the mark, two lines</span></div>
+      <div class="name">Syncopate, swapped for the source's wide unicase face: lowercase a and m stand at cap height</div>
+    </div>
+    <div class="fam">
+      <div class="aa">Aa</div>
+      <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+      <div class="w">Linen, sizes, returns <span>400 · links, labels, bag, footer</span></div>
+      <div class="name">Inter Tight, swapped for the source's SF-like grotesk. One weight everywhere.</div>
+    </div>
+  </div>
+</template>
+
+<!-- Type scale -->
+<template id="type-scale" data-name="Type scale · bag headline to footer" data-w="720">
+  <style>
+    :host { display: block; background: #434243; color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 230px; align-items: baseline; gap: 24px; padding: 14px 28px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 28px; }
+    .row:last-child { padding-bottom: 28px; }
+    .label { font-size: 12px; line-height: 16px; color: rgba(255,255,255,.7); font-variant-numeric: tabular-nums; }
+  </style>
+  <div class="row"><span style="font: 400 54px/54px var(--taste-sans); text-transform: uppercase">Still empty</span><span class="label">bag sheet · 400 · 54/54 · 0 · caps</span></div>
+  <div class="row"><span style="font: 400 50px/50px var(--taste-display); letter-spacing: -0.08em">aRCHIVE 9</span><span class="label">mark · Syncopate 400 · 50/50 · −0.08em</span></div>
+  <div class="row"><span style="font: 400 36px/45px var(--taste-sans)">Lookbook <span style="color: var(--taste-ink-current)">Index</span></span><span class="label">link · 400 · 36/45 · 0 · current #0a0a0a</span></div>
+  <div class="row"><span style="font: 400 22px/28px var(--taste-sans)">Pieces</span><span class="label">bar label · 400 · 22/28 · 0</span></div>
+  <div class="row"><span style="font: 400 15px/20px var(--taste-sans)">Care · Returns</span><span class="label">footer, caption · 400 · 15/20 · 0</span></div>
+</template>
+
+<!-- Signature: the menu over the page it previews. -->
+<template id="signature" data-name="Signature · frosted menu previewing each page behind it" data-w="600" data-h="520">
+  <style>
+    :host { display: block; position: relative; height: 100%; overflow: hidden; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .scene { position: absolute; inset: 0; opacity: 0; transition: opacity 200ms var(--taste-ease); }
+    .scene.on { opacity: 1; }
+    .scene svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .s-grid { background-color: var(--taste-ground-grid);
+      background-image: linear-gradient(to right, rgba(20,18,19,.6) 1px, transparent 1px), linear-gradient(to bottom, rgba(20,18,19,.6) 1px, transparent 1px);
+      background-size: 89.5px 89.5px; background-position: -25px 21px; }
+    .num { position: absolute; font: 400 150px/1 var(--taste-sans); color: #225b31; letter-spacing: -0.02em; }
+    .s-grid .num { left: 14px; top: 86px; }
+    .s-black { background: #000; }
+    .s-black .num { left: 14px; top: 270px; font-size: 120px; }
+
+    .menu { position: absolute; top: 14px; right: 8px; width: 356px; }
+    .bar { position: relative; height: 48px; background: var(--taste-glass); -webkit-backdrop-filter: var(--taste-frost); backdrop-filter: var(--taste-frost);
+      clip-path: path('M 24 0 H 216 A 24 24 0 0 1 234.4 8.6 Q 242 18 249.6 8.6 A 24 24 0 0 1 268 0 H 332 A 24 24 0 0 1 332 48 H 268 A 24 24 0 0 1 249.6 39.4 Q 242 30 234.4 39.4 A 24 24 0 0 1 216 48 H 24 A 24 24 0 0 1 24 0 Z'); }
+    .dots { position: absolute; left: 3px; top: 3px; width: 64px; height: 42px; border: 0; border-radius: 21px; background: transparent; cursor: pointer; display: flex; gap: 6px; align-items: center; justify-content: center; }
+    .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--taste-ink); }
+    .label { position: absolute; left: 70px; width: 122px; top: 0; height: 48px; font-size: 22px; line-height: 48px; text-align: center; }
+    .label span { position: absolute; inset: 0; transition: opacity 100ms linear, transform 200ms var(--taste-ease); }
+    .label .out { opacity: 0; }
+    .label .in { opacity: 0; transform: translateY(6px); }
+    .avatar { position: absolute; left: 196px; top: 2px; width: 44px; height: 44px; }
+    .bag { position: absolute; left: 248px; top: 0; right: 0; height: 48px; padding: 0 0 0 16px; border: 0; background: none; color: var(--taste-ink); font: 400 22px/48px var(--taste-sans); text-align: left; cursor: pointer; }
+    .bag b { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.04); font-weight: 400; line-height: 40px; text-align: center; }
+
+    .panel { position: relative; margin-top: 6px; height: 278px; border-radius: var(--taste-radius); overflow: hidden; background: var(--taste-glass); -webkit-backdrop-filter: var(--taste-frost); backdrop-filter: var(--taste-frost); }
+    .mark { position: absolute; top: 3px; left: 0; right: 0; text-align: center; font: 400 50px/50px var(--taste-display); letter-spacing: -0.08em; white-space: nowrap; }
+    .links { position: absolute; left: 9px; width: 223px; bottom: 34px; }
+    .row { display: flex; justify-content: space-between; height: 45px; border-bottom: 1px solid var(--taste-line); }
+    .row a { font-size: 36px; line-height: 50px; color: var(--taste-ink); text-decoration: none; transition: color 200ms var(--taste-ease); }
+    .row a[aria-current] { color: var(--taste-ink-current); }
+    .row a.hot, .row a:hover { color: var(--taste-accent); }
+    .row a:focus-visible, .dots:focus-visible, .bag:focus-visible, .pause:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; border-radius: 4px; }
+    .foot { position: absolute; left: 9px; width: 223px; bottom: 0; height: 34px; display: flex; justify-content: space-between; font-size: 15px; line-height: 30px; }
+    .foot b { font-weight: 400; color: var(--taste-ink-current); }
+    .arch { position: absolute; right: 7px; bottom: 0; width: 108px; height: 159px; margin: 0; border-radius: 54px 54px 0 0; overflow: hidden; }
+    .arch svg { display: block; }
+    .arch figcaption { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 15px; line-height: 30px; }
+    .pause { position: absolute; left: 12px; bottom: 10px; border: 0; background: rgba(0,0,0,.35); color: #fff; font: 12px/1 var(--taste-sans); padding: 6px 9px; border-radius: 12px; cursor: pointer; }
+    @media (prefers-reduced-motion: reduce) { .scene, .label span, .row a { transition: none; } .pause { display: none; } }
+  </style>
+  <!-- the pages the menu previews: drawn grounds -->
+  <div class="scene s-grid on" data-scene="visit"><span class="num">3</span></div>
+  <div class="scene s-black" data-scene="home"><span class="num">14</span></div>
+  <div class="scene" data-scene="pieces">
+    <svg viewBox="0 0 600 520" preserveAspectRatio="none" role="img" aria-label="Red smoke drifting across a black page">
+      <defs>
+        <filter id="sig-smoke" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".004 .03" numOctaves="4" seed="7"/><feColorMatrix values="0 0 0 0 .62  0 0 0 0 .06  0 0 0 0 .03  0 0 0 2.6 -1.25"/></filter>
+        <linearGradient id="sig-smoke-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0d0b"/><stop offset=".55" stop-color="#3f2421"/><stop offset="1" stop-color="#140c0b"/></linearGradient>
+      </defs>
+      <rect width="600" height="520" fill="url(#sig-smoke-g)"/>
+      <rect width="600" height="520" filter="url(#sig-smoke)"/>
+    </svg>
+  </div>
+  <div class="scene" data-scene="store">
+    <svg viewBox="0 0 600 520" preserveAspectRatio="none" role="img" aria-label="A field under a pale grey sky with a dark tree line">
+      <defs>
+        <linearGradient id="sig-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9bcbb"/><stop offset="1" stop-color="#949091"/></linearGradient>
+        <linearGradient id="sig-grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#857839"/><stop offset=".5" stop-color="#71692c"/><stop offset="1" stop-color="#5f531f"/></linearGradient>
+        <filter id="sig-trees"><feTurbulence type="fractalNoise" baseFrequency=".035 .08" numOctaves="3" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="26"/></filter>
+        <filter id="sig-blades"><feTurbulence type="fractalNoise" baseFrequency=".02 .4" numOctaves="2" seed="5"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .2  0 0 0 0 .05  0 0 0 1.4 -.55"/></filter>
+      </defs>
+      <rect width="600" height="520" fill="url(#sig-sky)"/>
+      <rect x="-20" y="250" width="640" height="60" rx="18" fill="#2c3220" filter="url(#sig-trees)"/>
+      <rect y="292" width="600" height="228" fill="url(#sig-grass)"/>
+      <rect y="292" width="600" height="228" filter="url(#sig-blades)"/>
+    </svg>
+  </div>
+  <div class="scene" data-scene="studio">
+    <svg viewBox="0 0 600 520" preserveAspectRatio="none" role="img" aria-label="A blurred black-and-white close-up, mottled light and shadow">
+      <defs>
+        <filter id="sig-mono" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".007" numOctaves="4" seed="11"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="linear" slope="1.9" intercept="-.45"/><feFuncG type="linear" slope="1.9" intercept="-.45"/><feFuncB type="linear" slope="1.9" intercept="-.45"/><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer><feGaussianBlur stdDeviation="3"/></filter>
+        <radialGradient id="sig-cheek" cx=".18" cy=".4" r=".5"><stop offset="0" stop-color="#9a9a9a" stop-opacity=".7"/><stop offset=".6" stop-color="#2a2a2a" stop-opacity=".5"/><stop offset="1" stop-color="#111" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="600" height="520" fill="#5e5e5e"/>
+      <rect width="600" height="520" filter="url(#sig-mono)"/>
+      <rect width="600" height="520" fill="url(#sig-cheek)"/>
+    </svg>
+  </div>
+
+  <div class="menu">
+    <div class="bar">
+      <button class="dots" type="button" aria-label="More"><i></i><i></i><i></i></button>
+      <div class="label" aria-live="polite"><span>Visit</span></div>
+      <svg class="avatar" viewBox="0 0 44 44" role="img" aria-label="Avatar">
+        <circle cx="22" cy="22" r="22" fill="#c9c7c9"/><circle cx="22" cy="22" r="18" fill="#8a888a"/>
+        <path d="M14 40 C14 31 17 28 20 27 C16 25 14 20 15 15 C16 9 21 6 26 8 C31 10 32 16 30 21 C29 25 27 27 25 28 C29 29 31 33 31 40 Z" fill="#0d0c0d"/>
+      </svg>
+      <button class="bag" type="button">Bag <b>0</b></button>
+    </div>
+    <div class="panel">
+      <div class="mark">aTELIER<br>36-38-40</div>
+      <nav class="links">
+        <div class="row"><a href="#" data-to="studio">Studio</a><a href="#" data-to="pieces">Pieces</a></div>
+        <div class="row"><a href="#" data-to="visit" aria-current="page">Visit</a><a href="#" data-to="store">Store</a></div>
+      </nav>
+      <div class="foot"><span><b>En</b> · Fr</span><span>Care · Returns</span></div>
+      <figure class="arch">
+        <svg width="108" height="159" viewBox="0 0 108 159" role="img" aria-label="A figure in a red hooded cloak on an orange ground">
+          <defs>
+            <linearGradient id="sig-arch-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d96e28"/><stop offset="1" stop-color="#de762c"/></linearGradient>
+            <linearGradient id="sig-cloak" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d2160c"/><stop offset="1" stop-color="#a80b05"/></linearGradient>
+          </defs>
+          <rect width="108" height="159" fill="url(#sig-arch-g)"/>
+          <path d="M40 30 C40 14 68 12 70 30 C72 40 70 48 74 54 L92 66 C100 90 104 130 106 159 L14 159 C16 128 20 92 28 70 L40 56 C38 48 39 40 40 30 Z" fill="url(#sig-cloak)"/>
+          <path d="M46 30 C47 22 62 22 63 31 C64 39 60 46 55 47 C50 47 45 40 46 30 Z" fill="#3a0402"/>
+          <path d="M44 56 C48 70 50 96 48 130 M62 56 C60 74 60 100 64 128" stroke="#7f0401" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M40 120 L44 159 L50 159 L50 120 Z M58 120 L60 159 L66 159 L66 120 Z" fill="#2a0302"/>
+          <path d="M74 54 C82 60 88 64 92 66 C86 76 80 80 76 78 Z" fill="#e8301a" opacity=".55"/>
+        </svg>
+        <figcaption>Lookbook</figcaption>
+      </figure>
+    </div>
+  </div>
+  <button class="pause" type="button">Pause</button>
+</template>
+<script>
+  taste.setup('signature', (root) => {
+    const scenes = [...root.querySelectorAll('.scene')], links = [...root.querySelectorAll('.row a')]
+    const label = root.querySelector('.label'), btn = root.querySelector('.pause')
+    const names = { studio: 'Studio', pieces: 'Pieces', visit: 'Visit', store: 'Store', home: 'Home' }
+    let shown = 'visit'
+    const show = (to, hot) => {
+      links.forEach((a) => a.classList.toggle('hot', a === hot))
+      scenes.forEach((s) => s.classList.toggle('on', s.dataset.scene === to))
+      if (to === shown) return
+      shown = to
+      const old = label.querySelector('span:not(.out)')
+      old.classList.add('out'); setTimeout(() => old.remove(), 220)
+      const s = document.createElement('span'); s.className = 'in'; s.textContent = names[to]; label.append(s)
+      setTimeout(() => s.classList.remove('in'), 110) // old fades out first, then the new label rises 6px
+    }
+    links.forEach((a) => {
+      a.addEventListener('mouseenter', () => { user = true; show(a.dataset.to, a) })
+      a.addEventListener('focus', () => { user = true; show(a.dataset.to, a) })
+      a.addEventListener('mouseleave', () => { user = false; show('visit', null) })
+      a.addEventListener('blur', () => { user = false; show('visit', null) })
+      a.addEventListener('click', (e) => e.preventDefault())
+    })
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // a calm loop: hover each link in turn, rest between
+    const steps = ['home', 'pieces', 'store', 'visit', 'studio', 'visit']
+    let i = 0, user = false, paused = false
+    const tick = () => { if (paused || user) return; const to = steps[i++ % steps.length]; show(to, to === 'visit' || to === 'home' ? null : links.find((a) => a.dataset.to === to)) }
+    const id = setInterval(tick, 1600)
+    btn.addEventListener('click', () => { paused = !paused; btn.textContent = paused ? 'Play' : 'Pause' })
+    return () => clearInterval(id)
+  })
+</script>
+
+<!-- Glass: one tint over four grounds, with its two corners. -->
+<template id="glass" data-name="Glass · one white tint over four grounds, radius 14 and 24" data-w="680">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 24px; }
+    .tile { position: relative; height: 190px; border-radius: 4px; overflow: hidden; }
+    .g1 { background: #000; }
+    .g2 { background-color: var(--taste-ground-grid); background-image: linear-gradient(to right, rgba(20,18,19,.6) 1px, transparent 1px), linear-gradient(to bottom, rgba(20,18,19,.6) 1px, transparent 1px); background-size: 44.75px 44.75px; background-position: 10px 8px; }
+    .g3 { background: radial-gradient(60% 40% at 30% 40%, #9e1a0c 0%, rgba(158,26,12,0) 70%), radial-gradient(50% 30% at 80% 70%, #6d120a 0%, rgba(109,18,10,0) 70%), #1a0d0b; }
+    .g4 { background: linear-gradient(#b9bcbb 0 42%, #2c3220 42% 52%, #857839 52%, #5f531f); }
+    .pill, .pane { position: absolute; left: 14px; right: 14px; background: var(--taste-glass); -webkit-backdrop-filter: var(--taste-frost); backdrop-filter: var(--taste-frost); }
+    .pill { top: 14px; height: 48px; border-radius: 24px; font-size: 22px; line-height: 48px; text-align: center; }
+    .pane { top: 68px; bottom: 14px; border-radius: var(--taste-radius); }
+    .pane span { position: absolute; left: 9px; bottom: 6px; font-size: 15px; line-height: 20px; }
+  </style>
+  <div class="grid">
+    <div class="tile g1"><div class="pill">Home</div><div class="pane"><span>on black</span></div></div>
+    <div class="tile g2"><div class="pill">Visit</div><div class="pane"><span>on the grid</span></div></div>
+    <div class="tile g3"><div class="pill">Pieces</div><div class="pane"><span>on red smoke</span></div></div>
+    <div class="tile g4"><div class="pill">Store</div><div class="pane"><span>on a field</span></div></div>
+  </div>
+</template>
+
+<!-- Links on glass, every state. -->
+<template id="links" data-name="Links · rest, hover, current and focus on glass" data-w="420">
+  <style>
+    :host { display: block; background-color: var(--taste-ground-grid); background-image: linear-gradient(to right, rgba(20,18,19,.6) 1px, transparent 1px), linear-gradient(to bottom, rgba(20,18,19,.6) 1px, transparent 1px); background-size: 89.5px 89.5px; background-position: 40px 30px; font-family: var(--taste-sans); color: var(--taste-ink); }
+    .pane { margin: 28px; padding: 6px 12px 4px; border-radius: var(--taste-radius); background: var(--taste-glass); -webkit-backdrop-filter: var(--taste-frost); backdrop-filter: var(--taste-frost); }
+    .row { display: flex; justify-content: space-between; height: 45px; border-bottom: 1px solid var(--taste-line); }
+    a { font-size: 36px; line-height: 50px; color: var(--taste-ink); text-decoration: none; transition: color 200ms var(--taste-ease); }
+    a:hover, a.is-hover { color: var(--taste-accent); }
+    a[aria-current] { color: var(--taste-ink-current); }
+    a[aria-current]:hover { color: var(--taste-accent); }
+    a:focus-visible, a.is-focus { outline: 2px solid var(--taste-accent); outline-offset: 2px; border-radius: 4px; }
+    .foot { display: flex; justify-content: space-between; font-size: 15px; line-height: 32px; }
+    .foot b { font-weight: 400; color: var(--taste-ink-current); }
+    @media (prefers-reduced-motion: reduce) { a { transition: none; } }
+  </style>
+  <div class="pane">
+    <div class="row"><a href="#">Archive</a><a href="#" class="is-hover">Fittings</a></div>
+    <div class="row"><a href="#" aria-current="page">Journal</a><a href="#" class="is-focus">Press</a></div>
+    <div class="foot"><span><b>En</b> · Fr · De</span><span>Shipping · Sizes</span></div>
+  </div>
+</template>
+
+<!-- Wordmark lettering -->
+<template id="wordmark" data-name="Wordmark · wide unicase, two centred lines on glass" data-w="420">
+  <style>
+    :host { display: block; background: #000; font-family: var(--taste-display); color: var(--taste-ink); }
+    .pane { margin: 28px; padding: 6px 0 14px; border-radius: var(--taste-radius); background: var(--taste-glass); -webkit-backdrop-filter: var(--taste-frost); backdrop-filter: var(--taste-frost); text-align: center; font-size: 50px; line-height: 50px; letter-spacing: -0.08em; white-space: nowrap; }
+  </style>
+  <div class="pane">HaLF-SIZE<br>0-2-4-6-8</div>
+</template>
+
+<!-- Arch-topped picture, flush to the panel floor -->
+<template id="arch" data-name="Thumbnail · arch-topped picture, flush to the panel floor" data-w="300">
+  <style>
+    :host { display: block; background: #000; font-family: var(--taste-sans); color: var(--taste-ink); }
+    .pane { position: relative; margin: 28px; height: 200px; border-radius: var(--taste-radius); overflow: hidden; background: var(--taste-glass); -webkit-backdrop-filter: var(--taste-frost); backdrop-filter: var(--taste-frost); }
+    .pane p { position: absolute; left: 9px; bottom: 0; margin: 0; font-size: 15px; line-height: 30px; }
+    figure { position: absolute; right: 7px; bottom: 0; margin: 0; width: 108px; height: 159px; border-radius: 54px 54px 0 0; overflow: hidden; }
+    svg { display: block; }
+    figcaption { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 15px; line-height: 30px; }
+  </style>
+  <div class="pane">
+    <p>Care · Size guide</p>
+    <figure>
+      <svg width="108" height="159" viewBox="0 0 108 159" role="img" aria-label="A red coat on a hanger against an orange wall">
+        <defs><radialGradient id="arch-wall" cx=".5" cy=".3" r=".9"><stop offset="0" stop-color="#e5832f"/><stop offset="1" stop-color="#d0661f"/></radialGradient></defs>
+        <rect width="108" height="159" fill="url(#arch-wall)"/>
+        <path d="M54 26 C54 20 60 20 60 24 M54 26 L30 40 L78 40 Z" stroke="#3a0402" stroke-width="2" fill="none" stroke-linejoin="round"/>
+        <path d="M34 40 L74 40 L88 62 L92 150 L16 150 L20 62 Z" fill="#c8140c"/>
+        <path d="M46 40 L54 70 L62 40" fill="#8f0f08"/>
+        <path d="M54 70 L54 150" stroke="#7f0401" stroke-width="2"/>
+        <path d="M20 62 L10 128 L22 130 L28 82 Z M88 62 L98 128 L86 130 L80 82 Z" fill="#a80b05"/>
+        <circle cx="58" cy="90" r="2" fill="#3a0402"/><circle cx="58" cy="110" r="2" fill="#3a0402"/>
+        <path d="M60 46 C70 50 80 54 86 60" stroke="#e8301a" stroke-width="3" opacity=".5" fill="none"/>
+      </svg>
+      <figcaption>Fittings</figcaption>
+    </figure>
+  </div>
+</template>
+
+<!-- Motion: the menu gives way to the bag sheet. -->
+<template id="bag" data-name="Motion · the menu gives way to the bag sheet" data-w="600" data-h="560">
+  <style>
+    :host { display: block; position: relative; height: 100%; overflow: hidden; font-family: var(--taste-sans); color: var(--taste-ink);
+      background: radial-gradient(40% 30% at 22% 30%, #a3a3a3, rgba(163,163,163,0) 70%), radial-gradient(50% 40% at 70% 70%, #8a8a8a, rgba(138,138,138,0) 70%), radial-gradient(30% 25% at 40% 80%, #2b2b2b, rgba(43,43,43,0) 70%), #5e5e5e; }
+    .stage { position: absolute; top: 14px; right: 8px; width: 356px; height: 532px; }
+    .bar { position: absolute; left: -197px; top: 0; width: 553px; height: 48px; background: var(--taste-glass); -webkit-backdrop-filter: var(--taste-frost); backdrop-filter: var(--taste-frost); transition: clip-path 300ms var(--taste-ease); }
+    .bar * { transition: transform 300ms var(--taste-ease); }
+    .in { position: absolute; left: 197px; top: 0; width: 356px; height: 48px; }
+    .dots { position: absolute; left: 3px; top: 3px; width: 64px; height: 42px; display: flex; gap: 6px; align-items: center; justify-content: center; }
+    .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--taste-ink); }
+    .lbl { position: absolute; left: 70px; width: 122px; font-size: 22px; line-height: 48px; text-align: center; }
+    .av { position: absolute; left: 196px; top: 2px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 50% 44%, #0d0c0d 0 9px, #8a888a 10px 17px, #c9c7c9 18px); }
+    .bagword { position: absolute; left: 264px; font-size: 22px; line-height: 48px; transition: transform 300ms var(--taste-ease); }
+    .count { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.04); text-align: center; font-size: 22px; line-height: 40px; }
+    .panel, .sheet { position: absolute; top: 54px; right: 0; border-radius: var(--taste-radius); background: var(--taste-glass); -webkit-backdrop-filter: var(--taste-frost); backdrop-filter: var(--taste-frost); }
+    .panel { width: 356px; height: 278px; transition: opacity 100ms linear; }
+    .panel .mk { text-align: center; font: 400 50px/50px var(--taste-display); letter-spacing: -0.08em; padding-top: 3px; }
+    .panel .rw { position: absolute; left: 9px; right: 124px; display: flex; justify-content: space-between; height: 45px; border-bottom: 1px solid var(--taste-line); font-size: 36px; line-height: 50px; }
+    .panel .r1 { bottom: 79px; } .panel .r2 { bottom: 34px; }
+    .sheet { width: 311px; bottom: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 8px 0 6px; font-size: 54px; line-height: 64px; text-transform: uppercase; white-space: nowrap;
+      opacity: 0; clip-path: inset(0 0 100% 0 round 14px); transition: opacity 200ms var(--taste-ease), clip-path 300ms var(--taste-ease); }
+    .open .panel { opacity: 0; }
+    .open .sheet { opacity: 1; clip-path: inset(0 0 0 0 round 14px); transition-delay: 100ms; }
+    .open .dots, .open .lbl, .open .av { transform: translateX(-197px); }
+    .open .bagword { transform: translateX(-215px); }
+    .pause { position: absolute; left: 12px; bottom: 10px; border: 0; background: rgba(0,0,0,.35); color: #fff; font: 12px/1 var(--taste-sans); padding: 6px 9px; border-radius: 12px; cursor: pointer; }
+    .pause:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { .bar, .bar *, .bagword, .panel, .sheet { transition: none !important; } .pause { display: none; } }
+  </style>
+  <div class="stage">
+    <div class="bar"><div class="in">
+      <span class="dots"><i></i><i></i><i></i></span>
+      <span class="lbl">Studio</span>
+      <span class="av"></span>
+      <span class="bagword">Bag</span>
+      <span class="count">0</span>
+    </div></div>
+    <div class="panel">
+      <div class="mk">FIELD<br>NOTES-01</div>
+      <div class="rw r1"><span>Coats</span><span>Knits</span></div>
+      <div class="rw r2"><span>Shirts</span><span>Denim</span></div>
+    </div>
+    <div class="sheet"><span>Nothing in</span><span>here</span><span>yet ✦</span></div>
+  </div>
+  <button class="pause" type="button">Pause</button>
+</template>
+<script>
+  taste.setup('bag', (root) => {
+    const stage = root.querySelector('.stage'), bar = root.querySelector('.bar'), btn = root.querySelector('.pause')
+    // two pills joined by a liquid neck: left pill [x0, a], right pill [a + 4, x1]
+    const path = (x0, a, x1) => {
+      const L = a - 24, R = a + 28, c = 18.4, s = 15.4, m = a + 2
+      return `path('M ${x0 + 24} 0 H ${L} A 24 24 0 0 1 ${L + c} ${24 - s} Q ${m} 18 ${R - c} ${24 - s} A 24 24 0 0 1 ${R} 0 H ${x1 - 24} A 24 24 0 0 1 ${x1 - 24} 48 H ${R} A 24 24 0 0 1 ${R - c} ${24 + s} Q ${m} 30 ${L + c} ${24 + s} A 24 24 0 0 1 ${L} 48 H ${x0 + 24} A 24 24 0 0 1 ${x0 + 24} 0 Z')`
+    }
+    // the bar's box spans both states (197px further left); the path moves inside it
+    const apply = (open) => { stage.classList.toggle('open', open); bar.style.clipPath = open ? path(0, 240, 553) : path(197, 437, 553) }
+    apply(false)
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(true); return }
+    let open = false, paused = false
+    const id = setInterval(() => { if (paused) return; open = !open; apply(open) }, 2200)
+    btn.addEventListener('click', () => { paused = !paused; btn.textContent = paused ? 'Play' : 'Pause' })
+    return () => clearInterval(id)
+  })
+</script>
+
+<!-- Application: Elsewear's on-model gallery as this menu. The photo is the page; the flat product sits in the arch. -->
+<template id="application" data-name="Application · on-model gallery, the photo behind the glass" data-w="600" data-h="560">
+  <style>
+    :host { display: block; position: relative; height: 100%; overflow: hidden; font-family: var(--taste-sans); color: var(--taste-ink); background: #5c5a58; }
+    .wall { position: absolute; inset: 0; opacity: 0; transition: opacity 200ms var(--taste-ease); }
+    .wall.on { opacity: 1; }
+    .w-studio { background: radial-gradient(70% 60% at 30% 35%, #a3a19e, #5c5a58); }
+    .w-field { background: linear-gradient(#b9bcbb 0 38%, #2c3220 38% 46%, #857839 46%, #5f531f); }
+    .w-black { background: radial-gradient(50% 40% at 30% 40%, #2a2a2a, #000); }
+    .model { position: absolute; left: 0; bottom: 0; width: 460px; height: 560px; }
+    .menu { position: absolute; top: 14px; right: 8px; width: 356px; }
+    .bar { position: relative; height: 48px; background: var(--taste-glass); -webkit-backdrop-filter: var(--taste-frost); backdrop-filter: var(--taste-frost);
+      clip-path: path('M 24 0 H 216 A 24 24 0 0 1 234.4 8.6 Q 242 18 249.6 8.6 A 24 24 0 0 1 268 0 H 332 A 24 24 0 0 1 332 48 H 268 A 24 24 0 0 1 249.6 39.4 Q 242 30 234.4 39.4 A 24 24 0 0 1 216 48 H 24 A 24 24 0 0 1 24 0 Z'); }
+    .close { position: absolute; left: 3px; top: 3px; width: 64px; height: 42px; border: 0; border-radius: 21px; background: transparent; color: var(--taste-ink); font: 400 26px/42px var(--taste-sans); cursor: pointer; }
+    .lbl { position: absolute; left: 70px; width: 122px; height: 48px; font-size: 22px; line-height: 48px; text-align: center; }
+    .lbl span { position: absolute; inset: 0; transition: opacity 100ms linear, transform 200ms var(--taste-ease); }
+    .lbl .out { opacity: 0; }
+    .lbl .in { opacity: 0; transform: translateY(6px); }
+    .thumb { position: absolute; left: 196px; top: 2px; width: 44px; height: 44px; }
+    .all { position: absolute; left: 264px; font-size: 22px; line-height: 48px; }
+    .count { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.04); text-align: center; font-size: 22px; line-height: 40px; }
+    .panel { position: relative; margin-top: 6px; height: 278px; border-radius: var(--taste-radius); overflow: hidden; background: var(--taste-glass); -webkit-backdrop-filter: var(--taste-frost); backdrop-filter: var(--taste-frost); }
+    .mark { position: absolute; top: 3px; left: 0; right: 0; text-align: center; font: 400 50px/50px var(--taste-display); letter-spacing: -0.08em; white-space: nowrap; }
+    .links { position: absolute; left: 9px; width: 223px; bottom: 34px; }
+    .row { display: flex; justify-content: space-between; height: 45px; border-bottom: 1px solid var(--taste-line); }
+    .row a { font-size: 36px; line-height: 50px; color: var(--taste-ink); text-decoration: none; transition: color 200ms var(--taste-ease); }
+    .row a[aria-current] { color: var(--taste-ink-current); }
+    .row a:hover, .row a.hot { color: var(--taste-accent); }
+    a:focus-visible, .close:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; border-radius: 4px; }
+    .foot { position: absolute; left: 9px; width: 223px; bottom: 0; height: 34px; display: flex; justify-content: space-between; font-size: 15px; line-height: 30px; }
+    .foot b { font-weight: 400; color: var(--taste-ink-current); }
+    figure { position: absolute; right: 7px; bottom: 0; width: 108px; height: 159px; margin: 0; border-radius: 54px 54px 0 0; overflow: hidden; }
+    figure svg { display: block; }
+    figcaption { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 15px; line-height: 30px; }
+    @media (prefers-reduced-motion: reduce) { .wall, .lbl span, .row a { transition: none; } }
+  </style>
+  <!-- each stockist's photo, previewed behind the glass -->
+  <div class="wall w-studio on" data-shop="holloway"></div>
+  <div class="wall w-field" data-shop="fenn"></div>
+  <div class="wall w-black" data-shop="marlow"></div>
+  <svg class="model" viewBox="0 0 460 560" role="img" aria-label="A model wearing an oat rib jumper">
+    <defs>
+      <linearGradient id="app-knit" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2d7c4"/><stop offset="1" stop-color="#b3a58b"/></linearGradient>
+      <pattern id="app-rib" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M4 0 V8" stroke="#a89a80" stroke-width="1.5" opacity=".45"/></pattern>
+      <linearGradient id="app-skin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c29d80"/><stop offset="1" stop-color="#94705a"/></linearGradient>
+    </defs>
+    <path d="M96 560 L112 330 L190 290 L250 290 L328 330 L344 560 Z" fill="url(#app-knit)"/>
+    <path d="M96 560 L112 330 L190 290 L250 290 L328 330 L344 560 Z" fill="url(#app-rib)"/>
+    <path d="M112 330 L70 540 L108 548 L142 384 Z M328 330 L370 540 L332 548 L298 384 Z" fill="#c2b49b"/>
+    <path d="M112 330 L70 540 L108 548 L142 384 Z M328 330 L370 540 L332 548 L298 384 Z" fill="url(#app-rib)"/>
+    <path d="M190 292 C200 316 240 316 250 292" stroke="#a89a80" stroke-width="12" fill="none"/>
+    <rect x="200" y="238" width="40" height="56" rx="14" fill="url(#app-skin)"/>
+    <ellipse cx="220" cy="190" rx="48" ry="60" fill="url(#app-skin)"/>
+    <path d="M170 196 C160 120 284 112 272 196 C264 160 186 156 170 196 Z" fill="#231b18"/>
+  </svg>
+
+  <div class="menu">
+    <div class="bar">
+      <button class="close" type="button" aria-label="Close gallery">×</button>
+      <div class="lbl" aria-live="polite"><span>Hale</span></div>
+      <svg class="thumb" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="22" fill="#c9c7c9"/><circle cx="22" cy="22" r="18" fill="#8a888a"/><circle cx="22" cy="17" r="6" fill="#94705a"/><path d="M10 38 C12 30 16 27 22 27 C28 27 32 30 34 38 A18 18 0 0 1 10 38 Z" fill="#ddd2bf"/></svg>
+      <span class="all">All</span>
+      <span class="count">4</span>
+    </div>
+    <div class="panel">
+      <div class="mark">ELSEWEaR<br>ON-mODEL</div>
+      <nav class="links">
+        <div class="row"><a href="#" data-shop="holloway" aria-current="true">Hale</a><a href="#" data-shop="fenn">Fenn</a></div>
+        <div class="row"><a href="#" data-shop="marlow">Marlow</a><a href="#" data-shop="okra">Okra</a></div>
+      </nav>
+      <div class="foot"><span><b>Photo</b> · Compare</span><span>Refresh</span></div>
+      <figure>
+        <svg width="108" height="159" viewBox="0 0 108 159" role="img" aria-label="The retailer's own photo: the jumper laid flat on an orange ground">
+          <rect width="108" height="159" fill="#d96e28"/>
+          <path d="M34 52 C42 48 48 47 54 50 C60 47 66 48 74 52 L96 66 L100 124 L90 126 L84 78 L80 80 L80 140 L28 140 L28 80 L24 78 L18 126 L8 124 L12 66 Z" fill="#ddd2bf"/>
+          <path d="M46 50 C49 57 59 57 62 50" stroke="#b7a98f" stroke-width="3" fill="none"/>
+          <rect x="28" y="132" width="52" height="8" fill="#c9bca5"/>
+        </svg>
+        <figcaption>Original</figcaption>
+      </figure>
+    </div>
+  </div>
+</template>
+<script>
+  taste.setup('application', (root) => {
+    const walls = [...root.querySelectorAll('.wall')], links = [...root.querySelectorAll('.row a')], label = root.querySelector('.lbl')
+    let shown = 'holloway'
+    const show = (a) => {
+      const to = a.dataset.shop
+      walls.forEach((w) => w.classList.toggle('on', w.dataset.shop === to || (!walls.some((x) => x.dataset.shop === to) && w.dataset.shop === 'holloway')))
+      if (to === shown) return
+      shown = to
+      const old = label.querySelector('span:not(.out)'); old.classList.add('out'); setTimeout(() => old.remove(), 220)
+      const s = document.createElement('span'); s.className = 'in'; s.textContent = a.textContent; label.append(s)
+      setTimeout(() => s.classList.remove('in'), 110)
+    }
+    const rest = links.find((a) => a.hasAttribute('aria-current'))
+    links.forEach((a) => {
+      a.addEventListener('mouseenter', () => show(a)); a.addEventListener('focus', () => show(a))
+      a.addEventListener('mouseleave', () => show(rest)); a.addEventListener('blur', () => show(rest))
+      a.addEventListener('click', (e) => e.preventDefault())
+    })
+  })
+</script>
+</body>
+</html>

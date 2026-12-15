@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · two-room club-night flyer (Are.na 25870013)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Righteous&family=Martian+Mono:wdth,wght@75..112.5,400..800&family=Fredoka:wght@600&display=block">
+<style>
+  :root { --canvas: #e6e6e3; --canvas-ink: #6e6e6a; }
+  :root {
+    --taste-ground: #dad9d3;
+    --taste-ink: #0b0716;
+    --taste-ink-soft: #383834;
+    --taste-pink: #eb8fb8;
+    --taste-orange: #f84414;
+    --taste-lilac: #bda6c9;
+    --taste-green: #1a5c4a;
+    --taste-display: 'Righteous', 'Varela Round', sans-serif;
+    --taste-mono: 'Martian Mono', ui-monospace, monospace;
+    --taste-round: 'Fredoka', 'Righteous', sans-serif;
+    --taste-hairline: 1.5px;
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · TWO-ROOM CLUB-NIGHT FLYER
+Source:   Are.na block 25870013 (are.na/block/25870013): a scan of both sides of a two-room club-night flyer, 1440×1795 jpg · captured 2026-12-14
+          source.jpg is the reference: not committed, remove it before sharing
+Scale:    pieces are at 2/3 of the scan (1 css px = 1.5 scan px); one card ≈ 944×453
+Feels:    loud and friendly print: flat spot inks on grey card, a giant rounded wordmark eating the bottom, heavy mono lineup typed over pink
+Rules:    - Flat spot inks on #dad9d3 card: #0b0716 wordmark, #eb8fb8 date, #383834 mono; orange, lilac, green only in marks under 12%
+          - Lineup in mono 800 caps packed tight (-0.06em at wdth 75); "DJ SET" tags at 1/4 size hang off the cap line, 13px right
+          - Keylines: a second spot ink 2–4px outlines a flat fill (lilac in orange, orange in green); never a gradient or shadow
+          - Wordmark spans ≈ 96% of the card and its bottom 60%; info row hangs in the ascender's pocket, tops on one line
+          - Date set ≈ 30% of card height edge to edge in pink; mono overprints it with no knockout, centred at its mid-height
+          - Room titles sit inside a 1.5px ink ellipse ≈ 46% card wide at 4.6:1; title cap ≈ ½ the ellipse height, +0.04em
+Swaps:    the flyer's custom rounded display → Righteous (same arched M, round O); its heavy grotesque mono → Martian Mono 800 at
+          wdth 75; the pill's rounded lowercase → Fredoka 600; the wordmark is new lettering ("bona") drawn in SVG in the same build
+Avoid:    gradients, drop shadows, #000 or #fff, sentence-case lineups, more than two inks in one mark, rounded UI cards around type
+-->
+
+<template id="source" data-name="Source · two-sided club-night flyer scan, 1440×1795" data-w="560">
+  <style>
+    :host { display: block; background: #ededed; color: #555; font: 12px/16px ui-monospace, Menlo, monospace; }
+    figure { margin: 0; padding: 20px; }
+    img { display: block; width: 100%; height: auto; }
+    figcaption { margin-top: 12px; }
+  </style>
+  <figure>
+    <img src="source.jpg" alt="Scan of the front and back of a club-night flyer on grey card">
+    <figcaption>source.jpg · 1440×1795 jpg · Are.na block 25870013 · reference only, not committed</figcaption>
+  </figure>
+</template>
+
+<template id="palette" data-name="Palette · grey card, aubergine black and four spot inks" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 500 11px/15px var(--taste-mono); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 132px; outline: var(--taste-hairline) solid var(--taste-ink); }
+    .strip div { height: 100%; }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 16px; margin-top: 22px; text-transform: uppercase; letter-spacing: -0.02em; }
+    .keys i { display: block; width: 100%; height: 28px; margin-bottom: 8px; }
+    .role { color: var(--taste-ink-soft); font-weight: 400; }
+  </style>
+  <div class="wrap">
+    <div class="strip" role="img" aria-label="Colour shares of the flyer">
+      <div style="flex:48;background:#dad9d3"></div><div style="flex:23;background:#ededed"></div><div style="flex:12;background:#0b0716"></div><div style="flex:8;background:#eb8fb8"></div><div style="flex:5;background:#383834"></div><div style="flex:2;background:#f84414"></div><div style="flex:1.2;background:#bda6c9"></div><div style="flex:.8;background:#1a5c4a"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#dad9d3;box-shadow:inset 0 0 0 1px #bab8b3"></i>#dad9d3<div class="role">card stock · 48%</div></div>
+      <div><i style="background:#ededed;box-shadow:inset 0 0 0 1px #bab8b3"></i>#ededed<div class="role">scanner bed · 23%, outside</div></div>
+      <div><i style="background:#0b0716"></i>#0b0716<div class="role">wordmark, ellipse · 12%</div></div>
+      <div><i style="background:#eb8fb8"></i>#eb8fb8<div class="role">giant date · 8%</div></div>
+      <div><i style="background:#383834"></i>#383834<div class="role">mono lineup, address · 5%</div></div>
+      <div><i style="background:#f84414"></i>#f84414<div class="role">room 1, time, keylines · 2%</div></div>
+      <div><i style="background:#bda6c9"></i>#bda6c9<div class="role">room 2, venue fill · 1%</div></div>
+      <div><i style="background:#1a5c4a"></i>#1a5c4a<div class="role">entry pill, keyline · 1%</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · rounded display, heavy mono, round pill face" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); }
+    .fam { display: grid; grid-template-columns: 150px 1fr; gap: 0 24px; align-items: end; padding: 22px 28px; border-top: var(--taste-hairline) solid var(--taste-ink); }
+    .fam:first-child { border-top: 0; }
+    .aa { font-size: 96px; line-height: .85; }
+    .set { font: 400 12px/17px var(--taste-mono); color: var(--taste-ink-soft); word-break: break-all; }
+    .w { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; font-size: 22px; }
+    .w span, .name { font: 400 11px/15px var(--taste-mono); color: var(--taste-ink-soft); text-transform: uppercase; }
+    .name { grid-column: 1 / -1; margin-top: 8px; }
+    .d { font-family: var(--taste-display); }
+    .m { font-family: var(--taste-mono); font-weight: 800; font-stretch: 75%; letter-spacing: -0.06em; }
+    .r { font-family: var(--taste-round); font-weight: 600; }
+  </style>
+  <div class="fam d"><div class="aa" style="color:var(--taste-orange)">Aa</div><div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="w">SALA 3 · 11 PM · Sat 14 Feb <span>400 · rooms, time, venue, date</span></div>
+    <div class="name">Righteous · swap for the flyer's custom rounded display</div></div>
+  <div class="fam m"><div class="aa" style="color:var(--taste-ink-soft)">Aa</div><div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 : •</div>
+    <div class="w">PALMIERI <span style="letter-spacing:0">800 wdth 75 · lineup names</span></div>
+    <div class="w" style="font-weight:500;font-size:15px;letter-spacing:0">DOORS OPEN AT <span>500 · address, tags</span></div>
+    <div class="name" style="letter-spacing:0;font-weight:400">Martian Mono · swap for the flyer's heavy grotesque mono</div></div>
+  <div class="fam r"><div class="aa" style="color:var(--taste-green)">Aa</div><div class="set">abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="w">free entry <span>600 · lowercase pill headline only</span></div>
+    <div class="name">Fredoka · swap for the pill's rounded lowercase</div></div>
+</template>
+
+<template id="type-scale" data-name="Type scale · giant date to tag" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); overflow: hidden; }
+    .row { display: grid; grid-template-columns: 1fr 172px; align-items: baseline; gap: 16px; padding: 12px 28px; border-top: var(--taste-hairline) solid var(--taste-ink); white-space: nowrap; }
+    .row:first-child { border-top: 0; padding-top: 22px; }
+    .row:last-child { padding-bottom: 24px; }
+    .row > :first-child { overflow: hidden; }
+    .label { font: 400 10px/14px var(--taste-mono); color: var(--taste-ink-soft); text-transform: uppercase; white-space: normal; }
+  </style>
+  <div class="row"><span style="font: 400 176px/.8 var(--taste-display); color: var(--taste-pink); display: inline-block; transform: scaleX(.78); transform-origin: left">Sun 15</span><span class="label">date · display 400 · 176/155 · scaleX .78 · 0</span></div>
+  <div class="row"><span style="font: 400 88px/1 var(--taste-display); color: var(--taste-orange)">10 PM</span><span class="label">time · display 400 · 88/88 · 0</span></div>
+  <div class="row"><span style="font: 400 69px/1 var(--taste-display); letter-spacing: 0.04em; color: var(--taste-orange)">CORTILE</span><span class="label">room · display 400 · 69/69 · +0.04em</span></div>
+  <div class="row"><span style="font: 800 40px/37px var(--taste-mono); font-stretch: 75%; letter-spacing: -0.06em; color: var(--taste-ink-soft)">ARGENTO VIVO</span><span class="label">lineup · mono 800 w75 · 40/37 · −0.06em</span></div>
+  <div class="row"><span style="font: 800 28px/25px var(--taste-mono); letter-spacing: -0.1em; color: var(--taste-ink-soft)">OSSO • TEVERE</span><span class="label">lineup, back · mono 800 w100 · 28/25 · −0.1em</span></div>
+  <div class="row"><span style="font: 600 21px/19px var(--taste-round); color: var(--taste-green)">free entry</span><span class="label">pill · round 600 · 21/19 · 0</span></div>
+  <div class="row"><span style="font: 500 20px/18px var(--taste-mono); font-stretch: 87.5%; color: var(--taste-ink)">VIA PADOVA 12</span><span class="label">address · mono 500 w87.5 · 20/18 · 0</span></div>
+  <div class="row"><span style="font: 600 9px/9px var(--taste-mono); color: var(--taste-ink)">DJ SET</span><span class="label">tag · mono 600 · 9/9 · 0</span></div>
+</template>
+
+<template id="signature" data-name="Signature · giant wordmark under the pink date and lineup" data-w="960">
+  <style>
+    :host { display: block; background: #ededed; padding: 8px; }
+    .card { position: relative; width: 944px; height: 453px; background: var(--taste-ground); overflow: hidden; color: var(--taste-ink); box-shadow: 0 1.5px 0 #bab8b3; }
+    .card::after { content: ""; position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .2 0 0 0 0 .18 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); opacity: .16; mix-blend-mode: multiply; pointer-events: none; }
+    .date { position: absolute; left: 15px; right: 15px; top: -4px; margin: 0; font: 400 176px/155px var(--taste-display); letter-spacing: 0; color: var(--taste-pink); white-space: nowrap; display: flex; justify-content: space-between; }
+    .date span { display: inline-block; transform: scaleX(.78); transform-origin: center; }
+    .date span:first-child { transform-origin: left; } .date span:last-child { transform-origin: right; }
+    .lineup { position: absolute; left: 0; right: 0; top: 51px; margin: 0; font: 800 28px/25px var(--taste-mono); font-stretch: 100%; letter-spacing: -0.1em; color: var(--taste-ink-soft); text-align: center; }
+    .word { position: absolute; left: 15px; top: 176px; width: 910px; height: auto; fill: var(--taste-ink); }
+    .pill { position: absolute; left: 99px; top: 177px; width: 133px; height: 53px; box-sizing: border-box; padding: 7px 10px; border-radius: 14px; white-space: nowrap; background: var(--taste-green); color: var(--taste-ground); }
+    .pill b { display: block; font: 600 21px/19px var(--taste-round); }
+    .pill small { display: block; font: 500 11px/11px var(--taste-mono); font-stretch: 87.5%; }
+    .venue { position: absolute; left: 279px; top: 172px; font: 400 84px/1 var(--taste-display); color: var(--taste-lilac); -webkit-text-stroke: 5px var(--taste-orange); paint-order: stroke fill; }
+    .addr { position: absolute; left: 506px; top: 179px; width: 190px; font: 500 20px/18px var(--taste-mono); font-stretch: 87.5%; text-align: center; white-space: nowrap; }
+    .time { position: absolute; right: 18px; top: 168px; font: 400 88px/1 var(--taste-display); color: var(--taste-orange); }
+    .time .n { -webkit-text-stroke: 6px var(--taste-green); paint-order: stroke fill; margin-right: 26px; }
+    .rail { position: absolute; left: 22px; right: 22px; bottom: 17px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .rail .mini { width: 50px; margin-left: -2px; fill: var(--taste-ground); }
+    .rail .credits { font: 500 4.5px/5px var(--taste-mono); color: var(--taste-pink); width: 90px; }
+    .tag { font: 700 6px/6px var(--taste-mono); color: var(--taste-ground); text-align: right; }
+    .tag span { display: block; background: var(--taste-pink); color: var(--taste-ink); padding: 0 2px; }
+  </style>
+  <div class="card">
+    <p class="date"><span>Sat</span><span>14</span><span>Feb</span></p>
+    <p class="lineup">PALMIERI • SORDO • LUCA VERDE<br>TRIANGOLO COLLECTIVE: MIRA • OSSO • TEVERE</p>
+    <svg class="word" viewBox="0 -43 497 143" role="img" aria-label="bona, drawn as a giant rounded wordmark"><path fill-rule="evenodd" d="M0,-43 H36 V0 H66 A50,50 0 0 1 116,50 A50,50 0 0 1 66,100 H0 Z M42,29 H59 A21,21 0 0 1 80,50 V50 A21,21 0 0 1 59,71 H42 A6,6 0 0 1 36,65 V35 A6,6 0 0 1 42,29 Z M177,0 H193 A50,50 0 0 1 243,50 V50 A50,50 0 0 1 193,100 H177 A50,50 0 0 1 127,50 V50 A50,50 0 0 1 177,0 Z M184,29 H186 A21,21 0 0 1 207,50 V50 A21,21 0 0 1 186,71 H184 A21,21 0 0 1 163,50 V50 A21,21 0 0 1 184,29 Z M254,100 V50 A50,50 0 0 1 304,0 H320 A50,50 0 0 1 370,50 V100 H334 V51 A22,22 0 0 0 290,51 V100 Z M431,0 H497 V100 H431 A50,50 0 0 1 381,50 A50,50 0 0 1 431,0 Z M438,29 H455 A6,6 0 0 1 461,35 V65 A6,6 0 0 1 455,71 H438 A21,21 0 0 1 417,50 V50 A21,21 0 0 1 438,29 Z"/></svg>
+    <div class="pill"><b>free entry</b><small>LIST AT<br>THE DOOR</small></div>
+    <div class="venue">NAVE</div>
+    <div class="addr">VIA PADOVA 12<br>TORINO<br>DOORS OPEN AT</div>
+    <div class="time"><span class="n">11</span>PM</div>
+    <div class="rail">
+      <svg class="mini" viewBox="0 -43 497 143" role="img" aria-label="bona"><path fill-rule="evenodd" d="M0,-43 H36 V0 H66 A50,50 0 0 1 116,50 A50,50 0 0 1 66,100 H0 Z M42,29 H59 A21,21 0 0 1 80,50 V50 A21,21 0 0 1 59,71 H42 A6,6 0 0 1 36,65 V35 A6,6 0 0 1 42,29 Z M177,0 H193 A50,50 0 0 1 243,50 V50 A50,50 0 0 1 193,100 H177 A50,50 0 0 1 127,50 V50 A50,50 0 0 1 177,0 Z M184,29 H186 A21,21 0 0 1 207,50 V50 A21,21 0 0 1 186,71 H184 A21,21 0 0 1 163,50 V50 A21,21 0 0 1 184,29 Z M254,100 V50 A50,50 0 0 1 304,0 H320 A50,50 0 0 1 370,50 V100 H334 V51 A22,22 0 0 0 290,51 V100 Z M431,0 H497 V100 H431 A50,50 0 0 1 381,50 A50,50 0 0 1 431,0 Z M438,29 H455 A6,6 0 0 1 461,35 V65 A6,6 0 0 1 455,71 H438 A21,21 0 0 1 417,50 V50 A21,21 0 0 1 438,29 Z"/></svg>
+      <div class="credits">SOUND SYSTEM BY OFFICINA<br>LIGHTS BY ROSSO STUDIO<br>PRINTED ON GREY BOARD<br>VISUAL BY BONA</div>
+      <svg width="34" height="18" viewBox="0 0 34 18" aria-hidden="true"><g fill="none" stroke="#bda6c9" stroke-width="2.4"><circle cx="9" cy="9" r="7"/><circle cx="25" cy="9" r="7"/></g></svg>
+      <svg width="58" height="14" viewBox="0 0 58 14" aria-hidden="true"><text x="0" y="12" font-family="Righteous" font-size="15" fill="#1a5c4a" letter-spacing="1">NAVE</text></svg>
+      <svg width="36" height="18" viewBox="0 0 36 18" aria-hidden="true"><path d="M2 9 L14 1 L34 6 L22 17 Z" fill="#f84414"/><circle cx="17" cy="9" r="3.2" fill="#dad9d3"/></svg>
+      <div class="tag">TORINO<span>NIGHT</span>WEEK</div>
+    </div>
+  </div>
+</template>
+
+<template id="room-titles" data-name="Lettering · room titles, solid and keylined, in hairline ellipses" data-w="520">
+  <style>
+    :host { display: block; background: var(--taste-ground); padding: 26px 20px; }
+    .room { position: relative; width: 437px; height: 94px; margin: 0 auto; display: grid; place-items: center; }
+    .room + .room { margin-top: 26px; }
+    .room svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .room ellipse { fill: none; stroke: var(--taste-ink); stroke-width: var(--taste-hairline); }
+    h3 { position: relative; margin: 0; font: 400 69px/1 var(--taste-display); letter-spacing: 0.04em; color: var(--taste-orange); }
+    .two h3 { color: var(--taste-lilac); -webkit-text-stroke: 3.5px var(--taste-orange); paint-order: stroke fill; }
+  </style>
+  <div class="room"><svg viewBox="0 0 437 94" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="218.5" cy="47" rx="217" ry="46"/></svg><h3>SALA 1</h3></div>
+  <div class="room two"><svg viewBox="0 0 437 94" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="218.5" cy="47" rx="217" ry="46"/></svg><h3>SALA 2</h3></div>
+</template>
+
+<template id="lineup" data-name="Lettering · heavy mono lineup with hanging DJ SET tags" data-w="520">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink-soft); padding: 30px 40px 34px; }
+    .col { width: 437px; }
+    .n { display: flex; align-items: flex-start; height: 37px; font: 800 40px/37px var(--taste-mono); font-stretch: 75%; letter-spacing: -0.06em; white-space: nowrap; }
+    .n.r { justify-content: flex-end; }
+    .n i { font: 600 9px/9px var(--taste-mono); font-style: normal; letter-spacing: 0; color: var(--taste-ink); margin: 4px 0 0 13px; }
+    .n.r i { margin: 4px 30px 0 0; }
+    .n .sp { flex: 1; }
+    .desc { display: flex; justify-content: flex-end; height: 0; }
+    .desc p { width: 206px; margin: -2px 0 0; font: 600 9px/9px var(--taste-mono); color: var(--taste-ink); }
+  </style>
+  <div class="col">
+    <div class="n">PALMIERI<i>DJ SET</i></div>
+    <div class="n r"><i>DJ SET</i>SORDO</div>
+    <div class="n">LUCA VERDE<i>DJ SET</i></div>
+    <div class="n">TRIANGOLO:</div>
+    <div class="n">MIRA<i>LIVE</i><span class="sp"></span>CORVO</div>
+    <div class="desc"><p>PRESENTS: NOTTE LUNGA<br>THE FIRST RECORD<br>ON VINYL BY CORVO</p></div>
+    <div class="n">OSSO<i>DJ SET</i></div>
+  </div>
+</template>
+
+<template id="paper" data-name="Paper · card corner at 2×: grain, knock-out, credits, scan edge" data-w="560">
+  <style>
+    :host { display: block; position: relative; height: 320px; background: #ededed; overflow: hidden; }
+    .sheet { position: absolute; left: 26px; right: -10px; top: -10px; bottom: 34px; background: var(--taste-ground); overflow: hidden; box-shadow: -2px 0 0 #c6c5c0, 0 3px 0 #bab8b3; }
+    .sheet::after { content: ""; position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .2 0 0 0 0 .18 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); background-size: 300px; opacity: .22; mix-blend-mode: multiply; pointer-events: none; }
+    .word { position: absolute; left: 30px; bottom: 40px; width: 1820px; fill: var(--taste-ink); }
+    .mini { position: absolute; left: 38px; bottom: 50px; width: 100px; fill: var(--taste-ground); }
+    .credits { position: absolute; left: 334px; bottom: 30px; margin: 0; font: 500 9px/10px var(--taste-mono); color: var(--taste-pink); }
+    .dust { position: absolute; border-radius: 50%; background: #4b4b44; }
+  </style>
+  <div class="sheet">
+    <svg class="word" viewBox="0 -43 497 143" role="img" aria-label="Corner of the giant wordmark in aubergine ink"><path fill-rule="evenodd" d="M0,-43 H36 V0 H66 A50,50 0 0 1 116,50 A50,50 0 0 1 66,100 H0 Z M42,29 H59 A21,21 0 0 1 80,50 V50 A21,21 0 0 1 59,71 H42 A6,6 0 0 1 36,65 V35 A6,6 0 0 1 42,29 Z M177,0 H193 A50,50 0 0 1 243,50 V50 A50,50 0 0 1 193,100 H177 A50,50 0 0 1 127,50 V50 A50,50 0 0 1 177,0 Z M184,29 H186 A21,21 0 0 1 207,50 V50 A21,21 0 0 1 186,71 H184 A21,21 0 0 1 163,50 V50 A21,21 0 0 1 184,29 Z M254,100 V50 A50,50 0 0 1 304,0 H320 A50,50 0 0 1 370,50 V100 H334 V51 A22,22 0 0 0 290,51 V100 Z M431,0 H497 V100 H431 A50,50 0 0 1 381,50 A50,50 0 0 1 431,0 Z M438,29 H455 A6,6 0 0 1 461,35 V65 A6,6 0 0 1 455,71 H438 A21,21 0 0 1 417,50 V50 A21,21 0 0 1 438,29 Z"/></svg>
+    <svg class="mini" viewBox="0 -43 497 143" role="img" aria-label="bona, knocked out of the wordmark"><path fill-rule="evenodd" d="M0,-43 H36 V0 H66 A50,50 0 0 1 116,50 A50,50 0 0 1 66,100 H0 Z M42,29 H59 A21,21 0 0 1 80,50 V50 A21,21 0 0 1 59,71 H42 A6,6 0 0 1 36,65 V35 A6,6 0 0 1 42,29 Z M177,0 H193 A50,50 0 0 1 243,50 V50 A50,50 0 0 1 193,100 H177 A50,50 0 0 1 127,50 V50 A50,50 0 0 1 177,0 Z M184,29 H186 A21,21 0 0 1 207,50 V50 A21,21 0 0 1 186,71 H184 A21,21 0 0 1 163,50 V50 A21,21 0 0 1 184,29 Z M254,100 V50 A50,50 0 0 1 304,0 H320 A50,50 0 0 1 370,50 V100 H334 V51 A22,22 0 0 0 290,51 V100 Z M431,0 H497 V100 H431 A50,50 0 0 1 381,50 A50,50 0 0 1 431,0 Z M438,29 H455 A6,6 0 0 1 461,35 V65 A6,6 0 0 1 455,71 H438 A21,21 0 0 1 417,50 V50 A21,21 0 0 1 438,29 Z"/></svg>
+    <p class="credits">SOUND SYSTEM BY OFFICINA<br>LIGHTS BY ROSSO STUDIO<br>PRINTED ON GREY BOARD<br>VISUAL BY BONA</p>
+    <span class="dust" style="left:250px;top:60px;width:4px;height:3px"></span>
+    <span class="dust" style="left:410px;top:44px;width:2px;height:2px;opacity:.6"></span>
+    <span class="dust" style="left:470px;top:200px;width:5px;height:2px;transform:rotate(30deg)"></span>
+  </div>
+</template>
+
+<template id="application" data-name="Application · a door ticket for another night" data-w="600">
+  <style>
+    :host { display: block; background: #ededed; padding: 24px 18px; }
+    .t { position: relative; display: grid; grid-template-columns: 1fr 132px; height: 236px; background: var(--taste-ground); overflow: hidden; color: var(--taste-ink); }
+    .t::after { content: ""; position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .2 0 0 0 0 .18 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); opacity: .16; mix-blend-mode: multiply; pointer-events: none; }
+    .main { position: relative; }
+    .date { position: absolute; left: 8px; right: 8px; top: -4px; margin: 0; display: flex; justify-content: space-between; font: 400 120px/100px var(--taste-display); color: var(--taste-pink); white-space: nowrap; }
+    .date span { display: inline-block; transform: scaleX(.78); transform-origin: left; } .date span:last-child { transform-origin: right; }
+    .names { position: absolute; left: 0; right: 0; top: 26px; margin: 0; text-align: center; font: 800 17px/16px var(--taste-mono); letter-spacing: -0.1em; color: var(--taste-ink-soft); }
+    .word { position: absolute; left: 9px; bottom: 8px; width: 414px; fill: var(--taste-ink); }
+    .time { position: absolute; right: 12px; top: 112px; font: 400 34px/1 var(--taste-display); color: var(--taste-orange); }
+    .time b { font-weight: 400; -webkit-text-stroke: 3px var(--taste-green); paint-order: stroke fill; margin-right: 6px; }
+    .stub { position: relative; border-left: var(--taste-hairline) dashed var(--taste-ink); display: grid; align-content: space-between; justify-items: center; padding: 16px 10px; }
+    .oval { width: 108px; height: 40px; border: var(--taste-hairline) solid var(--taste-ink); border-radius: 50%; display: grid; place-items: center; font: 400 22px/1 var(--taste-display); color: var(--taste-lilac); -webkit-text-stroke: 1.5px var(--taste-orange); paint-order: stroke fill; }
+    .no { font: 800 30px/1 var(--taste-mono); font-stretch: 75%; letter-spacing: -0.06em; color: var(--taste-ink-soft); white-space: nowrap; }
+    .pill { padding: 5px 10px; border-radius: 10px; background: var(--taste-green); color: var(--taste-ground); font: 600 15px/1 var(--taste-round); text-align: center; }
+    .pill small { display: block; font: 500 7px/8px var(--taste-mono); margin-top: 2px; }
+  </style>
+  <div class="t">
+    <div class="main">
+      <p class="date"><span>Fri</span><span>06</span></p>
+      <p class="names">CORTILE • NERO SEPPIA<br>ALBA B2B ZANZARA</p>
+      <svg class="word" viewBox="0 -43 497 143" role="img" aria-label="bona"><path fill-rule="evenodd" d="M0,-43 H36 V0 H66 A50,50 0 0 1 116,50 A50,50 0 0 1 66,100 H0 Z M42,29 H59 A21,21 0 0 1 80,50 V50 A21,21 0 0 1 59,71 H42 A6,6 0 0 1 36,65 V35 A6,6 0 0 1 42,29 Z M177,0 H193 A50,50 0 0 1 243,50 V50 A50,50 0 0 1 193,100 H177 A50,50 0 0 1 127,50 V50 A50,50 0 0 1 177,0 Z M184,29 H186 A21,21 0 0 1 207,50 V50 A21,21 0 0 1 186,71 H184 A21,21 0 0 1 163,50 V50 A21,21 0 0 1 184,29 Z M254,100 V50 A50,50 0 0 1 304,0 H320 A50,50 0 0 1 370,50 V100 H334 V51 A22,22 0 0 0 290,51 V100 Z M431,0 H497 V100 H431 A50,50 0 0 1 381,50 A50,50 0 0 1 431,0 Z M438,29 H455 A6,6 0 0 1 461,35 V65 A6,6 0 0 1 455,71 H438 A21,21 0 0 1 417,50 V50 A21,21 0 0 1 438,29 Z"/></svg>
+      <div class="time"><b>2</b>AM</div>
+    </div>
+    <div class="stub">
+      <div class="oval">SALA 2</div>
+      <div class="no">Nº 0418</div>
+      <div class="pill">one entry<small>KEEP THIS STUB</small></div>
+    </div>
+  </div>
+</template>
+
+</body>
+</html>
