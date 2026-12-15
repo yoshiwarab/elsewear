@@ -8,9 +8,27 @@ const sans = `'Elsewear Inter Tight','Inter Tight',system-ui,-apple-system,'Sego
 const display = `'Elsewear Syncopate','Syncopate',${sans}`;
 const red = '#db0907';
 
+// Refresh and close are two glass lobes joined by a pinched metaball neck. Each lobe leaves its circle at `leave` degrees
+// on the tangent, and a cubic bezier carries that tangent into the flat midpoint of the waist, so the outline has no kinks.
+// The shape is a mask on the frosted element itself. An SVG goo filter drops backdrop-filter, clip-path on the same
+// element leaves the frost painted across its whole bounding box, and clip-path on a wrapper stops the blur entirely.
+const lobe = 21, neckGap = 14, waist = 9, leave = (35 * Math.PI) / 180, pull = 6, ease = 5;
+const toolsWidth = 4 * lobe + neckGap;
+const toolsPath = (() => {
+  const n = (value: number) => +value.toFixed(2);
+  const sin = Math.sin(leave), cos = Math.cos(leave), mid = toolsWidth / 2, y = lobe, half = waist / 2;
+  const lx = lobe + lobe * cos, rx = toolsWidth - lx, dy = lobe * sin;
+  const neck = (fromX: number, fromY: number, toX: number, toY: number, edge: number, sign: 1 | -1, dir: 1 | -1) =>
+    `C ${n(fromX + dir * pull * sin)} ${n(fromY + sign * pull * cos)} ${n(mid - dir * ease)} ${n(y + edge)} ${n(mid)} ${n(y + edge)} ` +
+    `C ${n(mid + dir * ease)} ${n(y + edge)} ${n(toX - dir * pull * sin)} ${n(toY + sign * pull * cos)} ${n(toX)} ${n(toY)}`;
+  return `M ${n(lx)} ${n(y - dy)} ${neck(lx, y - dy, rx, y - dy, -half, 1, 1)} A ${lobe} ${lobe} 0 1 1 ${n(rx)} ${n(y + dy)} ` +
+    `${neck(rx, y + dy, lx, y + dy, half, -1, -1)} A ${lobe} ${lobe} 0 1 1 ${n(lx)} ${n(y - dy)} Z`;
+})();
+const toolsMask = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${toolsWidth}' height='${2 * lobe}'><path d='${toolsPath}'/></svg>`)}") 0 0/100% 100% no-repeat`;
+
 // Daylight Double-Frost. Layer 0 (.backdrop) softens the page, layer 1 (.dialog) is pale frost, and layer 2 (.glass)
 // frosts whatever sits under it inside the dialog. Nothing between .dialog and a .glass plane may set opacity, filter,
-// mask or will-change: each would start a new backdrop root and the inner planes would stop blurring the photo.
+// mask, clip-path or will-change: each would start a new backdrop root and the inner planes would stop blurring the photo.
 const styles = `
 :host { all:initial; font-family:${sans}; font-weight:400; color:#0a0a0a; font-size:14px; line-height:1.4; -webkit-font-smoothing:antialiased; }
 *,*::before,*::after { box-sizing:border-box; } [hidden] { display:none!important; }
@@ -48,9 +66,13 @@ button:focus-visible,a:focus-visible { outline:2px solid ${red}; outline-offset:
 .caption b { font-weight:400; color:#0a0a0a; }
 .error { position:absolute; left:50%; top:50%; translate:-50% -50%; max-width:280px; padding:14px 18px; border-radius:14px; text-align:center; font-size:13px; }
 
-.tools { position:absolute; top:14px; right:14px; display:flex; align-items:center; gap:4px; height:44px; padding:0 4px 0 18px; border-radius:999px; }
-.refresh { border:0; background:transparent; padding:6px 8px 6px 0; font-size:13.5px; transition:color .2s; } .refresh:hover { color:${red}; }
-.close { display:grid; place-items:center; width:34px; height:34px; border:0; border-radius:50%; padding:0; background:rgba(10,10,10,.07); font-size:17px; line-height:1; transition:background-color .2s; } .close:hover { background:rgba(10,10,10,.13); }
+.tools { position:absolute; top:14px; right:14px; width:${toolsWidth}px; height:${2 * lobe}px; -webkit-mask:${toolsMask}; mask:${toolsMask}; box-shadow:none; }
+.tools-edge { position:absolute; inset:0; pointer-events:none; }
+.tools button { position:absolute; top:0; display:grid; place-items:center; width:${2 * lobe}px; height:${2 * lobe}px; padding:0; border:0; border-radius:50%; background:transparent; color:#0a0a0a; transition:color .2s, background-color .2s; }
+.tools button:hover { color:${red}; background:rgba(255,255,255,.28); }
+.tools button:focus-visible { outline:0; box-shadow:inset 0 0 0 2px ${red}; }
+.tools svg.icon { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.refresh { left:0; } .close { right:0; }
 
 .panel { position:absolute; top:66px; right:14px; bottom:14px; width:300px; display:flex; flex-direction:column; border-radius:14px; padding:18px 18px 16px; }
 .product { margin:0; padding:0 0 14px; font-size:13px; font-weight:400; color:rgba(10,10,10,.75); line-height:1.35; border-bottom:1px solid rgba(0,0,0,.09); }
@@ -75,7 +97,6 @@ button:focus-visible,a:focus-visible { outline:2px solid ${red}; outline-offset:
   .figure { padding:0 56px; }
   .arrow { width:34px; height:34px; } .prev { left:12px; } .next { right:12px; }
   .wordmark { height:34px; padding:0 16px; font-size:13px; }
-  .tools { height:40px; padding-left:14px; } .close { width:30px; height:30px; }
   .panel { position:relative; inset:auto; width:auto; margin:0 10px 10px; flex:0 0 auto; }
   .list { max-height:none; overflow:visible; }
 }
@@ -195,8 +216,13 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
               <div class="error glass" role="status" hidden={!photoFailed()}>Photo unavailable. View it at the stockist using the link beside it.</div>
             </div>
             <div class="tools glass">
-              <button class="refresh" type="button" onClick={event => { if (!event.isTrusted) return; setOpened(false); actions.search(true); }}>Refresh</button>
-              <DialogClose ref={element => { closeButton = element; }} class="close" aria-label="Close gallery">×</DialogClose>
+              <svg class="tools-edge" viewBox={`0 0 ${toolsWidth} ${2 * lobe}`} aria-hidden="true"><path d={toolsPath} fill="none" stroke="rgba(0,0,0,.09)" stroke-width="2" /></svg>
+              <button class="refresh" type="button" aria-label="Refresh" title="Refresh" onClick={event => { if (!event.isTrusted) return; setOpened(false); actions.search(true); }}>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01L20.5 8.5" /><path d="M20.5 3.5v5h-5" /></svg>
+              </button>
+              <DialogClose ref={element => { closeButton = element; }} class="close" aria-label="Close gallery" title="Close">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7 7 17M7 7l10 10" /></svg>
+              </DialogClose>
             </div>
             <aside class="panel glass">
               <h2 class="product">{[product.brand, product.title].filter(Boolean).join(' / ')}</h2>
