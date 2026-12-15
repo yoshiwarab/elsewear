@@ -51,7 +51,7 @@ button:focus-visible,a:focus-visible { outline:2px solid ${red}; outline-offset:
 @keyframes pulse { 50% { opacity:.25; } }
 
 .backdrop { position:fixed; inset:0; width:auto; height:auto; max-width:none; max-height:none; margin:0; padding:0; border:0; background:rgba(20,20,20,.18); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
-.dialog { position:fixed; inset:0; margin:auto; border:0; padding:0; max-width:none; max-height:none; overflow:hidden; outline:0; width:min(1120px,calc(100% - 64px)); height:min(736px,calc(100dvh - 64px)); border-radius:35px 35px 18px 18px; color:#0a0a0a; background:rgba(232,232,229,.56); backdrop-filter:blur(16px) saturate(1.1); -webkit-backdrop-filter:blur(16px) saturate(1.1); box-shadow:inset 0 0 0 1px rgba(255,255,255,.65); font-family:${sans}; }
+.dialog { position:fixed; inset:0; margin:auto; border:0; padding:0; max-width:none; max-height:none; overflow:hidden; outline:0; width:min(1120px,calc(100% - 64px)); height:min(736px,calc(100dvh - 64px)); border-radius:18px; color:#0a0a0a; background:rgba(232,232,229,.56); backdrop-filter:blur(16px) saturate(1.1); -webkit-backdrop-filter:blur(16px) saturate(1.1); box-shadow:inset 0 0 0 1px rgba(255,255,255,.65); font-family:${sans}; }
 .dialog::backdrop { background:transparent; }
 .glass { backdrop-filter:blur(32px) saturate(1.2); -webkit-backdrop-filter:blur(32px) saturate(1.2); background:linear-gradient(rgba(255,255,255,.30),transparent 55%),rgba(255,255,255,.60); box-shadow:inset 0 0 0 1px rgba(0,0,0,.09); color:#0a0a0a; }
 
@@ -77,7 +77,7 @@ button:focus-visible,a:focus-visible { outline:2px solid ${red}; outline-offset:
 .tools svg.icon { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .refresh { left:0; } .close { right:0; }
 
-.panel { position:absolute; top:66px; right:14px; bottom:14px; width:300px; display:flex; flex-direction:column; border-radius:14px; padding:18px 18px 16px; }
+.panel { position:absolute; top:66px; right:14px; bottom:14px; width:300px; display:flex; flex-direction:column; border-radius:40px 40px 14px 14px; padding:26px 22px 16px; }
 .product { margin:0; padding:0 0 14px; font-size:13px; font-weight:400; color:rgba(10,10,10,.75); line-height:1.35; border-bottom:1px solid rgba(0,0,0,.09); }
 .list { flex:1; min-height:0; overflow:auto; margin:0 -6px; padding:0 6px; scrollbar-width:thin; }
 .thumb { display:flex; align-items:center; gap:14px; width:100%; padding:9px 0; border:0; border-bottom:1px solid rgba(0,0,0,.09); background:transparent; text-align:left; }
@@ -100,7 +100,7 @@ button:focus-visible,a:focus-visible { outline:2px solid ${red}; outline-offset:
   .figure { padding:0 56px; }
   .arrow { width:38px; height:36px; } .prev { left:12px; } .next { right:12px; }
   .wordmark { height:34px; padding:0 16px; font-size:13px; }
-  .panel { position:relative; inset:auto; width:auto; margin:0 10px 10px; flex:0 0 auto; }
+  .panel { position:relative; inset:auto; width:auto; margin:0 10px 10px; flex:0 0 auto; border-radius:32px 32px 14px 14px; padding:24px 20px 16px; }
   .list { max-height:none; overflow:visible; }
 }
 @media (prefers-reduced-motion:reduce) { .dot { animation:none; } *,*::before,*::after { transition:none!important; } }
