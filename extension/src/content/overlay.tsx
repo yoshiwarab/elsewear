@@ -2,6 +2,7 @@ import { render } from '@solidjs/web';
 import { createSignal, For } from 'solid-js';
 import { Dialog, DialogBackdrop, DialogClose, DialogContent } from '@ui-sdk/solid/dialog';
 import type { LookupState, PageProduct } from '../shared/types';
+import { measureTopBars, PILL_HEIGHT, pillTop } from './placement';
 
 // The faces register under Elsewear-only names so they never replace a page's own Inter Tight or Syncopate.
 const sans = `'Elsewear Inter Tight','Inter Tight',system-ui,-apple-system,'Segoe UI',sans-serif`;
@@ -159,6 +160,8 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
   const matches = () => { const current = state(); return current.status === 'ready' ? current.matches : []; };
   const match = () => matches()[selected()];
   let closeButton: HTMLButtonElement | undefined;
+  let pillWrap: HTMLDivElement | undefined;
+  let frame = 0;
 
   function select(index: number): void { setSelected(index); setPhotoFailed(false); }
   function move(amount: number): void {
@@ -169,12 +172,18 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
     if (state().status !== 'ready') return;
     select(0); setOpened(true);
   }
+  // The pill starts at the gallery's top-right corner, stays below any sticky or fixed site header, and parks in the
+  // viewport corner once the gallery has scrolled out from under it.
   function position(): void {
     const rect = gallery?.getBoundingClientRect();
-    const usable = rect && rect.width > 180 && rect.height > 150 && rect.top < window.innerHeight - 60 && rect.bottom > 80;
-    setPlace(usable
-      ? { top: `${Math.max(16, rect.top + 16)}px`, bottom: 'auto', right: `${Math.max(16, window.innerWidth - Math.min(rect.right, window.innerWidth) + 16)}px` }
-      : { top: 'auto', bottom: '24px', right: '24px' });
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const right = rect ? Math.max(16, viewport.width - Math.min(rect.right, viewport.width) + 16) : 24;
+    const top = rect ? pillTop(rect, viewport, measureTopBars([viewport.width - right, viewport.width / 2], host), pillWrap?.getBoundingClientRect().height || PILL_HEIGHT) : null;
+    setPlace(top === null ? { top: 'auto', bottom: '24px', right: '24px' } : { top: `${top}px`, bottom: 'auto', right: `${right}px` });
+  }
+  // Scroll and resize fire faster than frames, so their repositioning is coalesced into one measurement per frame.
+  function schedule(): void {
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; position(); });
   }
   // The page can listen for arrow keys too, so the gallery claims them before anything else sees them.
   function onKey(event: KeyboardEvent): void {
@@ -189,7 +198,7 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
     const view = () => pillView(state());
     return (
       <>
-        <div class={['pill-wrap', view().tone]} hidden={view().hidden || dismissed()} style={place()}>
+        <div ref={element => { pillWrap = element; }} class={['pill-wrap', view().tone]} hidden={view().hidden || dismissed()} style={place()}>
           <button class="pill" type="button" disabled={view().busy} title={view().title ?? ''} onClick={event => {
             if (!event.isTrusted) return;
             const status = state().status;
@@ -251,12 +260,12 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
 
   const dispose = render(() => <App />, root);
   document.documentElement.append(host);
-  const resizeObserver = new ResizeObserver(position);
+  const resizeObserver = new ResizeObserver(schedule);
   if (gallery) resizeObserver.observe(gallery);
   window.addEventListener('keydown', onKey, true);
   host.addEventListener('keydown', isolate);
-  window.addEventListener('scroll', position, { passive: true });
-  window.addEventListener('resize', position, { passive: true });
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule, { passive: true });
   function update(next: LookupState): void {
     host.dataset.status = next.status;
     setState(next); setDismissed(false);
@@ -268,8 +277,8 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
   return {
     update, open,
     destroy() {
-      dispose(); resizeObserver.disconnect(); host.remove();
-      window.removeEventListener('keydown', onKey, true); window.removeEventListener('scroll', position); window.removeEventListener('resize', position);
+      dispose(); resizeObserver.disconnect(); cancelAnimationFrame(frame); host.remove();
+      window.removeEventListener('keydown', onKey, true); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule);
     },
   };
 }
