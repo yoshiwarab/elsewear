@@ -224,7 +224,7 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
               <div class="wordmark glass" aria-label="Elsewear" role="img">eLSEWEaR</div>
               <button class="arrow prev glass" aria-label="Previous photo" type="button" hidden={matches().length < 2} onClick={() => move(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></button>
               <button class="arrow next glass" aria-label="Next photo" type="button" hidden={matches().length < 2} onClick={() => move(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></button>
-              <p class="caption">On the model{match()?.view ? <> · <b>{match()?.view}</b></> : null}</p>
+              <p class="caption" hidden={!match()}><b>{match()?.sourceDomain}</b>{match()?.view ? <> · {match()?.view}</> : null}</p>
               <div class="error glass" role="status" hidden={!photoFailed()}>Photo unavailable. View it at the stockist using the link beside it.</div>
             </div>
             <div class="tools glass">
