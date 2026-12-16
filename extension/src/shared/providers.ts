@@ -169,20 +169,39 @@ function discoveryUrl(value: string): string | null {
   const parsed = z.url({ protocol: /^https?$/ }).safeParse(url);
   return parsed.success ? parsed.data : null;
 }
+// Search models sometimes invent catalog URLs with filler IDs (123456, A10000000000, 999999) instead of real ones.
+export function isPlaceholderUrl(url: string): boolean {
+  const parsed = new URL(url);
+  parsed.searchParams.delete('variant'); // Real Shopify variant IDs can contain long zero runs.
+  const path = parsed.pathname + parsed.search, hostname = parsed.hostname;
+  return /(?:^|\.)example\.(?:com|org|net)$/i.test(hostname)
+    // Leading zero padding is real (andpheb.com/en/items/000000006809/); zeros after a digit or repeated digits are filler.
+    || /123456|(?<!\d)0*12345(?!\d)|([1-9])\1{5,}|[1-9]0{8,}|(?<!\d)0{6,}(?!\d)|xxxx/i.test(path);
+}
+const citationSchema = z.object({ url_citation: z.object({ url: z.string(), title: z.string().optional() }) });
 export function parseDiscovery(raw: unknown, annotations: unknown[] = []) {
   const parsed = discoverySchema.safeParse(raw);
-  const urls = (parsed.success ? parsed.data.urls : []).flatMap(entry => {
+  const listed = (parsed.success ? parsed.data.urls : []).flatMap(entry => {
     const parsedEntry = discoveryEntrySchema.safeParse(entry);
     if (!parsedEntry.success) return [];
     const url = discoveryUrl(parsedEntry.data.url);
     return url ? [{ url, store: parsedEntry.data.store }] : [];
   });
-  if (!urls.length) for (const annotation of annotations) {
-    const parsed = z.object({ url_citation: z.object({ url: z.string(), title: z.string().optional() }) }).safeParse(annotation);
-    if (!parsed.success) continue;
-    const url = discoveryUrl(parsed.data.url_citation.url);
-    if (url) urls.push({ url, store: parsed.data.url_citation.title ?? '' });
-  }
+  const cited = annotations.flatMap(annotation => {
+    const citation = citationSchema.safeParse(annotation);
+    const url = citation.success ? discoveryUrl(citation.data.url_citation.url) : null;
+    return url && citation.success ? [{ url, store: citation.data.url_citation.title ?? '' }] : [];
+  });
+  // Citations are pages the search engine actually returned, so they lead; model-listed URLs fill in after each one.
+  const merged = Array.from({ length: Math.max(cited.length, listed.length) }, (_, index) => [cited[index], listed[index]]).flat();
+  const seen = new Set<string>();
+  const urls = merged.flatMap(entry => {
+    if (!entry || isPlaceholderUrl(entry.url)) return [];
+    const key = entry.url.replace(/\/$/, '');
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [entry];
+  });
   return { urls: urls.slice(0, 20) };
 }
 export function parseDecision(raw: unknown, count: number) {

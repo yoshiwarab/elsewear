@@ -46,10 +46,12 @@ export function stockistUrls(raw: string[], excludedDomain: string, options: { a
   const seen = new Set<string>();
   const excluded = [excludedDomain, ...options.triedDomains ?? []].map(domain => domain.toLowerCase().replace(/^www\./, ''));
   return raw.flatMap(value => {
-    const url = cleanUrl(value);
-    if (!url) return [];
-    const parsed = new URL(url), domain = parsed.hostname.replace(/^www\./, '');
-    const key = url.replace(/\/$/, '');
+    const cleaned = cleanUrl(value);
+    if (!cleaned) return [];
+    const parsed = new URL(cleaned), domain = parsed.hostname.replace(/^www\./, '');
+    // Shopify serves a product under any collection path; the plain /products/ URL is the same page.
+    parsed.pathname = parsed.pathname.replace(/\/collections\/[^/]+(?=\/products\/[^/])/i, '');
+    const url = parsed.href, key = url.replace(/\/$/, '');
     if (parsed.protocol !== 'https:' || !isPublicHost(parsed.hostname) || excluded.some(host => domain === host || domain.endsWith('.' + host)) || /\/(?:search|collections?|categor(?:y|ies))(?:\/|$)/i.test(parsed.pathname) || (!options.allowBroadPaths && /\/(?:blogs?|journal|editorials?|lookbooks?|styling)(?:\/|$)/i.test(parsed.pathname)) || seen.has(key)) return [];
     seen.add(key); return [url];
   }).slice(0, options.allowBroadPaths ? 10 : 8);
