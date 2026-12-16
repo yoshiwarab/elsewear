@@ -28,9 +28,14 @@ function looksLikeManufacturerCode(code?: string): boolean {
 function productPath(url: string): string {
   try { return decodeURIComponent(new URL(url).pathname); } catch { return ''; }
 }
+// Some boutiques space out hyphens in metadata codes, e.g. Canoe Club's "YS - 26SS - 42".
+function normalizeCode(code?: string): string | undefined {
+  return code?.trim().replace(/\s*-\s*/g, '-');
+}
 export function extractStyleCode(product: PageProduct): string | undefined {
-  for (const code of [product.styleCode, product.sku]) {
-    if (looksLikeManufacturerCode(code)) return code?.trim().toUpperCase();
+  for (const raw of [product.styleCode, product.sku]) {
+    const code = normalizeCode(raw);
+    if (looksLikeManufacturerCode(code)) return code?.toUpperCase();
   }
   for (const text of [product.title, productPath(product.url)]) {
     const tokens = text.match(/[a-z0-9]+/gi) ?? [];

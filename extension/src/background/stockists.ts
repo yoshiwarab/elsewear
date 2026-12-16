@@ -35,6 +35,15 @@ export function extractGalleryHtml(html: string, url: string, options: { broad?:
     }
   }
   collectImages(selectors + ', img.mainImage, [class*="productThumbnail"] img, .product__media img');
+  // Color Me Shop (shop-pro.jp) pages list the product's alternate photos as /product/<pid>_oN.jpg thumbnails.
+  const pid = new URL(url).searchParams.get('pid');
+  if (pid && /^\d+$/.test(pid)) {
+    const own = new RegExp(`/product/${pid}(?:_o\\d+)?\\.(?:jpe?g|png|webp)(?:\\?|$)`, 'i');
+    for (const img of root.querySelectorAll('img')) {
+      const src = galleryImageSource(img);
+      if (src && own.test(src)) images.push(src);
+    }
+  }
   const og = root.querySelector('meta[property="og:image"]')?.getAttribute('content');
   if (og) images.push(og);
   if (options.broad && uniqueImages(images, url).length < 3) collectImages('main img, article img, .content img, body img');

@@ -30,6 +30,13 @@ describe('product and gallery extraction', () => {
     expect(extractStyleCode({ ...product, sku: 'soa-26d3-00101', url: 'https://boutique.test/products/the-trilogy-tapes-sachsenspiegel-black-ttt16ls003' })).toBe('TTT16LS003');
     expect(extractStyleCode({ ...product, styleCode: '278135', sku: 'OW1267', title: 'Coat TTT16LS003' })).toBe('OW1267');
   });
+  test('closes up spaced hyphens in metadata codes before validating them', () => {
+    expect(extractStyleCode({ ...product, sku: 'YS - 26SS - 42' })).toBe('YS-26SS-42');
+    expect(extractStyleCode({ ...product, styleCode: ' ys -26ss- 43 ' })).toBe('YS-26SS-43');
+    expect(extractStyleCode({ ...product, sku: 'STPT - 3450' })).toBe('STPT-3450');
+    // Spaces between words stay invalid, and measurement codes stay rejected after normalizing.
+    for (const code of ['YS 26SS 42', '5 - inch', '1000 - mm']) expect(extractStyleCode({ ...product, sku: code, title: 'Pants' })).toBeUndefined();
+  });
   test('cleans duplicate brand prefixes and bracketed stock banners', () => {
     expect(cleanSearchTitle('Old Joe Brand', '【LAST 1】 old joe brand | cable pattern windsor sweater FOG - 262OJ-KN02')).toBe('cable pattern windsor sweater FOG - 262OJ-KN02');
     expect(cleanSearchTitle('Lemaire', 'Lemaire - [SOLD OUT] Light trench coat')).toBe('Light trench coat');
@@ -72,6 +79,15 @@ describe('product and gallery extraction', () => {
     expect(productFromMetadata({ url: 'https://boutique.test/', jsonLd: [{ '@type': 'ItemList', itemListElement: [recommendation] }], domImages: [] })).toBeNull();
     expect(productFromMetadata({ url: 'https://boutique.test/collections/clothing', jsonLd: [recommendation], domImages: [] })).toBeNull();
   });
+  test('collects Color Me Shop alternate product photos for the page pid only', () => {
+    const base = 'https://img21.shop-pro.jp/PA01466/960';
+    const html = `<img src="${base}/PA01466960.png" alt="logo"><img src="${base}/product/194171849.jpg?cmsp_timestamp=1" class="mainImage">
+      <img src="${base}/product/194171849.jpg?cmsp_timestamp=1" class="thumb"><img src="${base}/product/194171849_o1.jpg?cmsp_timestamp=1" class="thumb">
+      <img src="${base}/product/194171849_o2.jpg?cmsp_timestamp=1" class="thumb"><img src="${base}/product/111111_o1.jpg" class="thumb">`;
+    expect(extractGalleryHtml(html, 'https://newchantilly-2f.shop-pro.jp/?pid=194171849').images).toEqual([
+      `${base}/product/194171849.jpg?cmsp_timestamp=1`, `${base}/product/194171849_o1.jpg?cmsp_timestamp=1`, `${base}/product/194171849_o2.jpg?cmsp_timestamp=1`,
+    ]);
+  });
   test('parses worker-compatible HTML sources and model notes', () => {
     const html = `<main><script type="application/ld+json">{"@type":"Product","name":"Coat","image":["/front.jpg"]}</script><div class="product-gallery"><img src="/icon-bag.svg"><img src="/tiny.jpg" width="80"><img src="/back.jpg?width=300" srcset="/back.jpg?width=300 300w, /back.jpg?width=1400 1400w"></div><p>Model is 188 cm and wears size M.</p></main>`;
     const result = extractGalleryHtml(html, product.url);
@@ -88,6 +104,21 @@ describe('URL handling and candidate sampling', () => {
     const urls = ['https://new.test/blogs/styling/coat', 'https://new.test/journal/coat', 'https://tried.test/products/coat', 'https://jp.tried.test/article/coat', 'https://boutique.test/products/coat', 'https://new.test/collections/all', 'http://new.test/article', 'https://127.0.0.1/post', 'https://new.test/products/coat'];
     expect(stockistUrls(urls, 'boutique.test', { triedDomains: ['www.tried.test'] })).toEqual(['https://new.test/products/coat']);
     expect(stockistUrls(urls, 'boutique.test', { allowBroadPaths: true, triedDomains: ['www.tried.test'] })).toEqual(['https://new.test/blogs/styling/coat', 'https://new.test/journal/coat', 'https://new.test/products/coat']);
+  });
+  test('keeps Shopify product pages reached through a collection path, as the plain product URL', () => {
+    expect(stockistUrls([
+      'https://www.unanegozio.com/collections/yoko-sakamoto/products/5-pocket-baggy-pant-2',
+      'https://namu-shop.com/en/collections/new/products/work-pants?variant=1',
+      'https://www.unanegozio.com/products/5-pocket-baggy-pant-2',
+      'https://brand.test/collections/yoko-sakamoto',
+      'https://brand.test/collections/yoko-sakamoto/',
+      'https://brand.test/collections/all/products',
+      'https://brand.test/search?q=pants',
+      'https://brand.test/category/pants',
+    ], 'boutique.test')).toEqual([
+      'https://www.unanegozio.com/products/5-pocket-baggy-pant-2',
+      'https://namu-shop.com/en/products/work-pants?variant=1',
+    ]);
   });
   test('requests Shopify sheet thumbnails while preserving the full-size source URL and other query parameters', () => {
     const source = 'https://cdn.shopify.com/s/files/coat.jpg?v=123';
@@ -198,6 +229,32 @@ describe('provider boundary', () => {
     const response = parseProviderResponse('openrouter', { choices: [{ message: { content: '{"urls":[]}', annotations } }] });
     expect(parseDiscovery(response.output, response.annotations).urls).toEqual([{ url: 'https://cited.test/products/coat', store: 'Cited store' }]);
     expect(parseDiscovery({ urls: [{ url: 'bad' }] }, annotations).urls).toHaveLength(1);
+  });
+  test('merges grounded citations ahead of model-listed URLs and drops placeholder catalog URLs', () => {
+    const annotations = [
+      { url_citation: { url: 'https://namu-shop.com/products/work-pants', title: 'NAMU' } },
+      { url_citation: { url: 'https://brand.test/products/coat', title: 'Brand' } },
+      { url_citation: { url: 'https://cited.test/item/000000000', title: 'Filler' } },
+    ];
+    const response = parseProviderResponse('openrouter', { choices: [{ message: { content: JSON.stringify({ urls: [
+      { url: 'https://deepinsideinc.com/item.php?id=123456', store: 'Deep Inside' },
+      { url: 'https://brand.test/products/coat/', store: 'Brand' },
+      { url: 'https://www.arknets.co.jp/i/A10000000000000000000/', store: 'ARKnets' },
+      { url: 'https://public-tokyo.com/shop/g/g123456789/', store: 'Public Tokyo' },
+      { url: 'https://example.com/products/coat', store: 'Example' },
+      { url: 'https://in-part.net/products/yoko-sakamoto-work-5pocket-straight-pants', store: 'in-part' },
+      { url: 'https://shop.test/products/coat?variant=44000000012345', store: 'Shop' },
+      { url: 'https://andpheb.com/en/items/000000006809/', store: 'andPheb' },
+      { url: 'https://www.digital-mountain.net/shopdetail/000000012345/', store: 'Digital Mountain' },
+      { url: 'https://store.test/item/999999', store: 'Nines' },
+    ] }), annotations } }] });
+    expect(parseDiscovery(response.output, response.annotations).urls).toEqual([
+      { url: 'https://namu-shop.com/products/work-pants', store: 'NAMU' },
+      { url: 'https://brand.test/products/coat', store: 'Brand' },
+      { url: 'https://in-part.net/products/yoko-sakamoto-work-5pocket-straight-pants', store: 'in-part' },
+      { url: 'https://shop.test/products/coat?variant=44000000012345', store: 'Shop' },
+      { url: 'https://andpheb.com/en/items/000000006809/', store: 'andPheb' },
+    ]);
   });
   test('disables optional reasoning and reserves reasoning tokens only for mandatory models', async () => {
     const fetchMock = spyOn(globalThis, 'fetch');
