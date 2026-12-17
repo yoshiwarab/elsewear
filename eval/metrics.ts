@@ -18,6 +18,8 @@ export type ScoredRow = {
   resultStatus: string;
   tier1Matched: boolean;
   finalMatched: boolean;
+  /** Kind of photos a ready result returned. Absent in results written before same-cut fallback: those were exact. */
+  matchKind?: "exact" | "different_colorway" | null;
   matches: GradedMatch[];
   styleCode: { expected: string; extracted: string | null; hit: boolean } | null;
   firstReadyMs: number | null;
@@ -32,6 +34,15 @@ export type ScoredRow = {
   totalCostUsd: number | null;
 };
 
+type HitFields = Pick<ScoredRow, "finalMatched" | "colorwayPolicy"> & { matchKind?: ScoredRow["matchKind"] };
+/**
+ * Whether a result counts as finding the product. A same-cut photo in another colorway counts only for items whose
+ * ground truth allows it (colorwayPolicy same_cut_ok); for exact and unlabeled items it is surfaced, not scored.
+ */
+export function isHit(row: HitFields): boolean {
+  if (!row.finalMatched) return false;
+  return row.matchKind !== "different_colorway" || row.colorwayPolicy === "same_cut_ok";
+}
 function key(url: string) {
   try {
     return imageKey(url);
@@ -88,7 +99,7 @@ export function computeMetrics(
 ) {
   const targets = rows.filter((r) => !r.expectedHasModel),
     controls = rows.filter((r) => r.expectedHasModel),
-    ready = targets.filter((r) => r.finalMatched);
+    ready = targets.filter(isHit);
   const unfindable = new Set(options.unfindableIds ?? []);
   const findable = targets.filter((r) => !unfindable.has(r.id));
   const byPolicy = Object.fromEntries(
@@ -97,7 +108,7 @@ export function computeMetrics(
         (r) => (r.colorwayPolicy ?? "unspecified") === policy,
       );
       return group.length
-        ? [[policy, ratio(group.filter((r) => r.finalMatched).length, group.length)]]
+        ? [[policy, ratio(group.filter(isHit).length, group.length)]]
         : [];
     }),
   );
@@ -109,16 +120,20 @@ export function computeMetrics(
   return {
     recall: {
       overall: ratio(ready.length, targets.length),
-      tier1: ratio(targets.filter((r) => r.tier1Matched).length, targets.length),
-      tier2Rescues: targets.filter((r) => r.finalMatched && !r.tier1Matched).length,
+      tier1: ratio(targets.filter((r) => isHit(r) && r.tier1Matched).length, targets.length),
+      tier2Rescues: targets.filter((r) => isHit(r) && !r.tier1Matched).length,
+      /** Ready results that are same-cut photos in another colorway, and whether the item's policy accepts them. */
+      sameCut: targets
+        .filter((r) => r.finalMatched && r.matchKind === "different_colorway")
+        .map((r) => ({ id: r.id, colorwayPolicy: r.colorwayPolicy, counted: isHit(r) })),
       ...(unfindable.size
         ? {
             findable: ratio(
-              findable.filter((r) => r.finalMatched).length,
+              findable.filter(isHit).length,
               findable.length,
             ),
             tier1Findable: ratio(
-              findable.filter((r) => r.tier1Matched).length,
+              findable.filter((r) => isHit(r) && r.tier1Matched).length,
               findable.length,
             ),
           }
@@ -151,7 +166,7 @@ export function computeMetrics(
           ) / ready.length
         : null,
       targets: ratio(
-        multiTargets.filter((r) => r.matches.length >= (r.minExpectedPhotos ?? 0))
+        multiTargets.filter((r) => isHit(r) && r.matches.length >= (r.minExpectedPhotos ?? 0))
           .length,
         multiTargets.length,
       ),
@@ -211,7 +226,9 @@ export type GateOptions = {
   /** Replay latency is not real latency; skip timing budgets. */
   checkLatency: boolean;
 };
-type BaselineRow = { id: string; expectedHasModel: boolean; finalMatched?: boolean; firstReadyMs?: number | null; totalCostUsd?: number | null };
+type BaselineRow = { id: string; expectedHasModel: boolean; finalMatched?: boolean; colorwayPolicy?: ScoredRow["colorwayPolicy"]; matchKind?: ScoredRow["matchKind"]; firstReadyMs?: number | null; totalCostUsd?: number | null };
+const baselineHit = (row?: BaselineRow) =>
+  !!row && isHit({ finalMatched: !!row.finalMatched, colorwayPolicy: row.colorwayPolicy ?? null, matchKind: row.matchKind });
 export function gate(
   metrics: Metrics,
   rows: ScoredRow[],
@@ -259,10 +276,10 @@ export function gate(
   if (baseline) {
     // Compare on the products both runs scored, so --filter runs compare like with like.
     const shared = rows.filter((r) => !r.expectedHasModel && baselineRows.has(r.id));
-    const now = shared.filter((r) => r.finalMatched).length,
-      before = shared.filter((r) => baselineRows.get(r.id)?.finalMatched).length;
+    const now = shared.filter(isHit).length,
+      before = shared.filter((r) => baselineHit(baselineRows.get(r.id))).length;
     const lost = shared
-      .filter((r) => baselineRows.get(r.id)?.finalMatched && !r.finalMatched)
+      .filter((r) => baselineHit(baselineRows.get(r.id)) && !isHit(r))
       .map((r) => r.id);
     check(
       "recall vs baseline",
@@ -275,7 +292,7 @@ export function gate(
     ? percentile(
         rows.flatMap((r) => {
           const b = baselineRows.get(r.id);
-          return !r.expectedHasModel && b?.finalMatched && typeof b.firstReadyMs === "number"
+          return !r.expectedHasModel && baselineHit(b) && typeof b?.firstReadyMs === "number"
             ? [b.firstReadyMs]
             : [];
         }),

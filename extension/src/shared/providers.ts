@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import type { Settings } from './types';
+import type { MatchKind, Settings } from './types';
 
 export const MODELS = {
   decision: 'google/gemini-3.1-flash-lite',
@@ -213,11 +213,25 @@ export function parseDecision(raw: unknown, count: number) {
   if (parsed.hasModelShot !== (indices.length > 0)) throw new Error('Gallery check: contradictory gallery decision.');
   return { ...parsed, modelImageIndices: indices };
 }
-export function parseMatches(raw: unknown, count: number) {
-  const parsed = parseResponse(z.object({ matches: z.array(z.object({ index: z.int(), confidence: z.number().check(z.gte(0), z.lte(1)), view: z.string(), reason: z.string() })) }), raw, 'Photo verification');
+const matchEntrySchema = z.object({
+  index: z.int(), confidence: z.number().check(z.gte(0), z.lte(1)), view: z.string(), reason: z.string(),
+  matchKind: z.optional(z.nullable(z.string())), differenceNote: z.optional(z.nullable(z.string())),
+  sameLengthAndType: z.optional(z.nullable(z.boolean())),
+});
+export type ParsedMatch = { index: number; confidence: number; view: string; reason: string; matchKind: MatchKind; differenceNote?: string };
+export function parseMatches(raw: unknown, count: number): ParsedMatch[] {
+  const parsed = parseResponse(z.object({ matches: z.array(z.unknown()) }), raw, 'Photo verification');
   const seen = new Set<number>();
-  return parsed.matches.filter(match => {
-    if (match.index < 1 || match.index > count || match.confidence < 0.8 || seen.has(match.index)) return false;
+  // One malformed entry (say, a match without its reason) is dropped rather than failing the whole verification.
+  const entries = parsed.matches.flatMap(entry => { const match = matchEntrySchema.safeParse(entry); return match.success ? [match.data] : []; });
+  return entries.filter(match => {
+    // The verifier sometimes lists a garment it has itself judged a different length or type (a tunic for a jacket).
+    if (match.index < 1 || match.index > count || match.confidence < 0.8 || match.sameLengthAndType === false || seen.has(match.index)) return false;
     seen.add(match.index); return true;
+  }).map(({ matchKind, differenceNote, sameLengthAndType: _, ...match }): ParsedMatch => {
+    // Anything but an explicit different_colorway is an exact match: older prompts and terse replies omit the field.
+    if (matchKind?.trim().toLowerCase() !== 'different_colorway') return { ...match, matchKind: 'exact' };
+    const note = differenceNote?.replace(/\s+/g, ' ').trim().slice(0, 80);
+    return { ...match, matchKind: 'different_colorway', ...(note ? { differenceNote: note } : {}) };
   }).sort((a, b) => b.confidence - a.confidence);
 }

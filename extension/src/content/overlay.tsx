@@ -124,6 +124,11 @@ function loadFonts(): void {
   } catch { /* Not running as an extension (tests), or the page blocks FontFace: the system fallback is fine. */ }
 }
 
+// Results cached before matchKind existed are exact; a same-cut result is marked on the state or on every match.
+const isSameCut = (state: Extract<LookupState, { status: 'ready' }>) =>
+  state.matchKind === 'different_colorway' || (!state.matchKind && state.matches.every(match => match.matchKind === 'different_colorway'));
+const sameCutNote = (match: Extract<LookupState, { status: 'ready' }>['matches'][number] | undefined) =>
+  match?.matchKind === 'different_colorway' ? `Same cut · ${match.differenceNote || 'Different color/wash'}` : '';
 type PillView = { label: string; action?: string; tone?: 'ready' | 'muted' | 'busy'; busy?: boolean; retry?: boolean; hidden?: boolean; title?: string };
 const pillViews: { [S in LookupState['status']]: (state: Extract<LookupState, { status: S }>) => PillView } = {
   idle: () => ({ label: 'Find on-model' }),
@@ -132,7 +137,9 @@ const pillViews: { [S in LookupState['status']]: (state: Extract<LookupState, { 
   searching_stockists: () => ({ label: 'Finding stockists', tone: 'busy', busy: true }),
   verifying_matches: () => ({ label: 'Verifying photos', tone: 'busy', busy: true }),
   has_model_already: () => ({ label: '', hidden: true }),
-  ready: state => ({ label: `On-model (${state.matches.length})`, tone: 'ready' }),
+  ready: state => isSameCut(state)
+    ? { label: `Same cut (${state.matches.length})`, tone: 'ready', title: 'Different color or wash — same garment cut' }
+    : { label: `On-model (${state.matches.length})`, tone: 'ready' },
   no_matches: state => ({ label: 'No on-model shots', action: 'Retry ↻', tone: 'muted', retry: true, title: state.reason }),
   error: state => ({ label: 'Couldn’t check', action: 'Retry ↻', tone: 'muted', retry: true, title: state.message }),
 };
@@ -223,7 +230,7 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
               <div class="wordmark glass" aria-label="Elsewear" role="img">eLSEWEaR</div>
               <button class="arrow prev glass" aria-label="Previous photo" type="button" hidden={matches().length < 2} onClick={() => move(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></button>
               <button class="arrow next glass" aria-label="Next photo" type="button" hidden={matches().length < 2} onClick={() => move(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></button>
-              <p class="caption" hidden={!match()}><b>{match()?.sourceDomain}</b>{match()?.view ? <> · {match()?.view}</> : null}</p>
+              <p class="caption" hidden={!match()}><b>{match()?.sourceDomain}</b>{match()?.view ? <> · {match()?.view}</> : null}{sameCutNote(match()) ? <> · {sameCutNote(match())}</> : null}</p>
               <div class="error glass" role="status" hidden={!photoFailed()}>Photo unavailable. View it at the stockist using the link beside it.</div>
             </div>
             <div class="tools glass">
@@ -247,7 +254,7 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
               </div>
               <div class="meta">
                 <p class="model-note" hidden={!match()?.modelNote}>{match()?.modelNote ?? ''}</p>
-                <p class="note">AI-verified match. Compare the details before you buy.</p>
+                <p class="note">{sameCutNote(match()) ? `${sameCutNote(match())}. AI-verified same garment cut in a different color or wash.` : 'AI-verified match. Compare the details before you buy.'}</p>
                 <div class="source-row"><a class="source" target="_blank" rel="noopener noreferrer" href={match()?.sourcePageUrl}>{match() ? `via ${match()?.sourceDomain} ↗` : ''}</a></div>
               </div>
             </aside>

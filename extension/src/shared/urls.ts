@@ -6,6 +6,8 @@ export function cleanUrl(raw: string, base?: string, image = false): string | nu
     for (const key of [...url.searchParams.keys()]) {
       if (/^(utm_|fbclid$|gclid$)/i.test(key) || (image && /^(width|height|w|h|quality|q|v)$/i.test(key))) url.searchParams.delete(key);
     }
+    // Shopify lazy-load templates such as image_{width}x.jpg name the original image once the size slot is removed.
+    if (image) url.pathname = url.pathname.replace(/_(?:%7B|\{)width(?:%7D|\})x(?=\.[a-z0-9]+$)/i, '');
     if (image && (/\.(svg|gif)(\?|$)/i.test(url.href) || /(?:logo|favicon|placeholder|payment[-_]|icon[-_])/i.test(url.pathname))) return null;
     return url.href;
   } catch { return null; }
