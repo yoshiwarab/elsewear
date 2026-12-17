@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "verify": "bun run prototype/verify.ts",
     "typecheck": "tsc --noEmit",
     "extension:build": "NODE_ENV=production bun run extension/build.ts",
     "extension:e2e": "bun run extension/test/e2e.ts",
@@ -13,7 +12,6 @@
     "@solidjs/web": "2.0.4",
     "@ui-sdk/core": "0.1.0-beta.24",
     "@ui-sdk/solid": "0.1.0-beta.24",
-    "cheerio": "^1.1.2",
     "node-html-parser": "^9.0.7",
     "sharp": "^0.34.5",
     "solid-js": "2.0.4",

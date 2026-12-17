@@ -3,7 +3,7 @@ import { createSignal, onCleanup } from 'solid-js';
 import { Field, FieldDescription, FieldLabel } from '@ui-sdk/solid/field';
 import { Input } from '@ui-sdk/solid/input';
 import { Switch, SwitchThumb } from '@ui-sdk/solid/switch';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { getSettings, productReplySchema, settingsSchema, type LookupState, type PageProduct, type ProviderId, type Settings } from '../shared/types';
 
 const providers: { value: ProviderId; label: string; keysUrl: string }[] = [

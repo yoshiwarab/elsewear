@@ -1,11 +1,18 @@
-import { collectProducts, gallerySelector, galleryImageSource, imageStrings, jsonLdProductSchema } from '../shared/product-data';
+import { collectProducts, gallerySelector, galleryImageSources, imageStrings, jsonLdProductSchema } from '../shared/product-data';
 import { cleanUrl, uniqueImages } from '../shared/urls';
 import type { PageProduct } from '../shared/types';
 
 const boutiques = /(?:^|\.)(?:shopcanoeclub\.com|mohawkgeneralstore\.com|tres-bien\.com|plus81\.id|plus81\.store|plus81\.com|ssense\.com)$/i;
-const clothing = /\b(?:apparel|clothing|shirt|tee|t-shirt|trouser|pant|jean|denim|coat|jacket|blazer|knit|sweater|jumper|cardigan|dress|skirt|shorts|hoodie|sweatshirt|vest|parka|trench|pullover|suit|outerwear|footwear|shoe|boot|sandal|sneaker)\b/i;
+const clothing = /\b(?:apparel|clothing|(?:t-|sweat|over)?shirts?|tees?|trousers?|pants?|jeans?|denim|coats?|jackets?|blazers?|knits?|knitwear|sweaters?|jumpers?|cardigans?|dress(?:es)?|skirts?|shorts|hoodies?|vests?|parkas?|trench(?:es)?|pullovers?|suits?|outerwear|footwear|shoes?|boots?|sandals?|sneakers?)\b/i;
 const looseClothing = /\btop\b/i;
 const nonClothing = /\b(?:book|books|furniture|chair|table|lamp|candle|vase|homeware|electronics|laptop|phone|headphone|television|sofa|rug|plate|bowl|perfume|fragrance|skincare)\b/i;
+// Pages worth watching for late-rendered product data. Elsewhere the content script only checks around navigations.
+export function isLikelyProductUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return boutiques.test(url.hostname) || /\/(?:products?|items?|p|shop)\//i.test(url.pathname);
+  } catch { return false; }
+}
 export function isClothingProduct(title: string, category: string, domain: string): boolean {
   if (nonClothing.test(category)) return false;
   if (clothing.test(category)) return true;
@@ -47,14 +54,7 @@ export function extractProduct(document: Document, url: string): { product: Page
     try { jsonLd.push(JSON.parse(script.textContent ?? '')); } catch { /* Ignore malformed unrelated structured data. */ }
   }
   const gallery = [...document.querySelectorAll(gallerySelector)].find(element => element.querySelector('img')) ?? null;
-  const domImages: string[] = [];
-  if (gallery) for (const img of gallery.querySelectorAll('img')) {
-    if (img.closest('product-recommendations, [class*="recommend"], [class*="related"]')) continue;
-    const width = Number(img.getAttribute('width')), height = Number(img.getAttribute('height'));
-    if ((width > 0 && width < 100) || (height > 0 && height < 100)) continue;
-    const src = galleryImageSource(img);
-    if (src) domImages.push(src);
-  }
+  const domImages = gallery ? galleryImageSources(gallery.querySelectorAll('img'), 'product-recommendations, [class*="recommend"], [class*="related"]') : [];
   const meta = (property: string) => document.querySelector(`meta[property="${property}"]`)?.getAttribute('content') || undefined;
   const product = productFromMetadata({ jsonLd, url, canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || undefined, ogTitle: meta('og:title'), ogImage: meta('og:image'), ogType: meta('og:type'), vendor: meta('product:brand'), domImages });
   if (!product) return null;

@@ -34,13 +34,30 @@ export function isPublicHost(hostname: string): boolean {
   }
   return host.includes('.');
 }
-// Background fetches follow URLs from visited pages, stockist HTML and model output. Refuse private hosts, before and after redirects.
+const PRIVATE_HOST_ERROR = 'Elsewear only fetches from public websites.';
+const MAX_REDIRECTS = 5;
+function assertPublic(url: string): void {
+  if (!isPublicHost(new URL(url).hostname)) throw new Error(PRIVATE_HOST_ERROR);
+}
+// Background fetches follow URLs from visited pages, stockist HTML and model output. Each redirect hop is
+// checked before it is requested, so a private host is never contacted where the runtime exposes Location.
 export async function fetchPublic(url: string, init: RequestInit): Promise<Response> {
-  if (!isPublicHost(new URL(url).hostname)) throw new Error('Elsewear only fetches from public websites.');
-  const response = await fetch(url, init);
-  // response.url is the final URL after redirects; it is empty only for synthesized responses.
-  if (!isPublicHost(new URL(response.url || url).hostname)) { void response.body?.cancel().catch(() => {}); throw new Error('Elsewear only fetches from public websites.'); }
-  return response;
+  let current = url;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    assertPublic(current);
+    const response = await fetch(current, { ...init, redirect: 'manual' });
+    // Browsers hide Location from manual redirects, even in extensions. Let the browser follow it and check where it landed.
+    const final = response.type === 'opaqueredirect' ? await fetch(current, init) : response;
+    const location = final.status >= 300 && final.status < 400 ? final.headers.get('location') : null;
+    if (!location) {
+      // response.url is the URL actually served; it is empty only for synthesized responses.
+      if (!isPublicHost(new URL(final.url || current).hostname)) { void final.body?.cancel().catch(() => {}); throw new Error(PRIVATE_HOST_ERROR); }
+      return final;
+    }
+    void response.body?.cancel().catch(() => {});
+    current = new URL(location, current).href;
+  }
+  throw new Error('Too many redirects.');
 }
 export function stockistUrls(raw: string[], excludedDomain: string, options: { allowBroadPaths?: boolean; triedDomains?: string[] } = {}): string[] {
   const seen = new Set<string>();
