@@ -1,15 +1,17 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "baselineCommit": "7d1ea80",
   "frozenAt": "2026-12-04T22:12:08.952067+00:00",
-  "sampling": "Purposive 18-product sample, not a random estimate of boutique inventory. Labels frozen after live HTTP 200 + production metadata extraction + full-gallery visual review. 15 no-model items and 3 controls.",
+  "sampling": "Purposive sample, not a random estimate of boutique inventory. Schema v1 froze 18 products (15 no-model, 3 controls) at 7d1ea80 after live HTTP 200 + production metadata extraction + full-gallery visual review. Schema v2 adds two Cottle no-model products from Canoe Club. Counts are computed from items; never hard-code them.",
   "notes": [
     "Tr\u00e8s Bien /products.json and all six chosen product pages returned HTTP 200.",
     "plus81.id /products.json and two tested product pages returned HTTP 200; not a 403/429 block. Pages lack Product JSON-LD and use og:type=website; production productFromMetadata returned null for SU Crewneck Long-Sleeve Knit (26awsu15brown) and SHINYAKOZUKA lost and found pockets baggy (26awshi321deep-sepia). Excluded to satisfy valid-production-extraction prerequisite, substituted two stuf-f.com flat-lay items. This is an additional exclusion beyond the requested 403/429 substitution condition.",
     "plus81.store failed certificate validation: certificate has expired. No TLS bypass used.",
     "Tr\u00e8s Bien and stuf-f ground truth uses all catalog gallery images, because baseline extractor returns only the first image.",
     "Canoe Club pants are Yoko Sakamoto, jacket URU, shirt Our Legacy, knit Brain Dead, shorts Kapital, all visually verified without models.",
-    "Ground-truth galleries and original target HTML are kept locally under eval/curation."
+    "Ground-truth galleries and original target HTML are kept locally under eval/curation.",
+    "Schema v2 (2026-12-16) adds optional ground truth per item: expectedStyleCode (checked against production extractStyleCode), minExpectedPhotos (multi-angle target), colorwayPolicy (exact | same_cut_ok), knownGoodDomains / knownGoodImages / knownBadImages (automatic precision grading; anything else is unreviewed). Existing v1 items keep their ids and labels.",
+    "The Yoko Sakamoto Work 5 Pocket Straight Pants debugged in PR #5 are already the frozen item shopcanoeclub-work-5-pocket-straight-pants-brown; v2 adds their style code and colorway policy there instead of duplicating the product."
   ],
   "storeProbes": [
     {
@@ -148,7 +150,9 @@
         "proof": "eval/curation/shopcanoeclub-work-5-pocket-straight-pants-brown-full-gallery.png",
         "sha256": "5397e0c62346767dde49da271970dd8c8ec1348aca2bc8f11b058d28fc230279",
         "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
-      }
+      },
+      "expectedStyleCode": "YS-26SS-42",
+      "colorwayPolicy": "exact"
     },
     {
       "id": "shopcanoeclub-over-jacket-d-gray",
@@ -376,6 +380,50 @@
         "proof": "eval/curation/stuf-f-old-joe-brand-cable-pattern-windsor-sweater-fog-262oj-kn02-full-gallery.png",
         "sha256": "1548fd17929ae80621ad3e1a93bf51818fc5e8aeb2cd7811e5796376252e7bd5",
         "notes": "Full product gallery visually inspected. Only flat-lay/hanger garment and detail images; no human wearing it."
+      }
+    },
+    {
+      "id": "shopcanoeclub-cottle-neo-type-ii-denim-jacket-light-indigo",
+      "url": "https://shopcanoeclub.com/products/c-t-l-neo-type-ii-denin-jacket-bengari-light-indigo",
+      "boutique": "shopcanoeclub.com",
+      "category": "jackets",
+      "expectedHasModel": false,
+      "expectedStyleCode": "JK-014",
+      "minExpectedPhotos": 2,
+      "colorwayPolicy": "exact",
+      "knownGoodDomains": [
+        "cottle.shop"
+      ],
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-16T17:52:00+00:00",
+        "brand": "Cottle",
+        "title": "C.T.L. Neo Type II Denin Jacket Bengari - Light Indigo",
+        "sku": "JK-014",
+        "extractedGalleryCount": 3
+      },
+      "groundTruth": {
+        "notes": "Full 3-image product gallery visually inspected: front, open front and back flat lays; no human wearing it. The brand store cottle.shop carries on-model photos of this jacket from several angles, so minExpectedPhotos tracks multi-angle coverage."
+      }
+    },
+    {
+      "id": "shopcanoeclub-cottle-dear-denim-champetre-bouquet-sand-beach",
+      "url": "https://shopcanoeclub.com/products/dear-denim-champetre-bouquet-sand-beach-sun-fade",
+      "boutique": "shopcanoeclub.com",
+      "category": "jackets",
+      "expectedHasModel": false,
+      "expectedStyleCode": "JK-040",
+      "colorwayPolicy": "same_cut_ok",
+      "verification": {
+        "httpStatus": 200,
+        "checkedAt": "2026-12-16T17:52:00+00:00",
+        "brand": "Cottle",
+        "title": "Dear Denim Champetre Bouquet - Sand Beach Sun Fade",
+        "sku": "JK-040",
+        "extractedGalleryCount": 3
+      },
+      "groundTruth": {
+        "notes": "Full 3-image product gallery visually inspected: front, open and back flat lays; no human wearing it. Rare Sand Beach Sun Fade finish with no known exact on-model photos; same_cut_ok marks it as the test case for a future same-cut, different-colorway fallback. Today's exact-colorway pipeline is expected to miss it."
       }
     }
   ]
