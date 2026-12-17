@@ -24,7 +24,7 @@ When auto-check is enabled, detected clothing pages send a stitched product gall
 
 The extension requests access to websites so it can detect products, fetch stockist pages, and load images across retailers. Only detected clothing product pages trigger model calls. Disable auto-check to control each request.
 
-Usage is billed by your provider. The prototype's gallery check cost about $0.00005 per page. Online search and verification add cost. Prices and retailer availability vary. AI verification can miss differences, so inspect the photos before buying. Protected stockists may block image retrieval.
+Usage is billed by your provider. Early measurements put the gallery check at about $0.00005 per page. Online search and verification add cost. Prices and retailer availability vary. AI verification can miss differences, so inspect the photos before buying. Protected stockists may block image retrieval.
 
 ## Develop and verify
 
@@ -34,7 +34,7 @@ bun test
 bun run extension:build
 ```
 
-The extension uses Manifest V3, native OffscreenCanvas contact sheets, and Shadow DOM. Build-only icon generation uses Sharp. No Node image code ships in the extension. `prototype/` contains the original live pipeline.
+The extension uses Manifest V3, native OffscreenCanvas contact sheets, and Shadow DOM. Build-only icon generation uses Sharp. No Node image code ships in the extension.
 
 Builds record no telemetry by default. For local debugging, build with `ELSEWEAR_DEV_TELEMETRY=1`. That build keeps the last 50 pipeline events in `chrome.storage.local` under `elsewear:telemetry` and posts each event to a collector on `127.0.0.1:4789`. Run `node scripts/telemetry-collector.mjs` to write them to `.debug/events.ndjson`. Events hold step names, models, timings, costs, status codes, redacted errors, and product domains and paths. They never hold API keys or images. **Clear cache** in the popup also clears stored events. Never share a dev-telemetry build.
 
