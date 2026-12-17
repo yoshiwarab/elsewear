@@ -1,12 +1,12 @@
 import { parse } from 'node-html-parser';
-import { z } from 'zod';
-import { jsonLdProductSchema, gallerySelector, galleryImageSource, imageStrings } from '../shared/product-data';
+import * as z from 'zod/mini';
+import { jsonLdProductSchema, gallerySelector, galleryImageSource, galleryImageSources, imageStrings } from '../shared/product-data';
 import { cleanUrl, fetchPublic, imageKey, uniqueImages } from '../shared/urls';
 import type { LoadedImage } from './contact-sheet';
 
 export type Candidate = { imageUrl: string; sourcePageUrl: string; sourceDomain: string; modelNote?: string };
 export type LoadedCandidate = Candidate & LoadedImage;
-const shopifySchema = z.object({ product: z.object({ title: z.string(), body_html: z.string().nullable().optional(), images: z.array(z.object({ src: z.string() })) }) });
+const shopifySchema = z.object({ product: z.object({ title: z.string(), body_html: z.optional(z.nullable(z.string())), images: z.array(z.object({ src: z.string() })) }) });
 function modelNote(text: string): string | undefined { return text.replace(/\s+/g, ' ').match(/.{0,30}model\s+(?:is|wears|wearing|height|measures).{0,180}/i)?.[0].trim(); }
 export function extractGalleryHtml(html: string, url: string, options: { broad?: boolean } = {}): { images: string[]; modelNote?: string } {
   const root = parse(html), images: string[] = [];
@@ -26,13 +26,7 @@ export function extractGalleryHtml(html: string, url: string, options: { broad?:
   }
   const selectors = gallerySelector.split(',').map(selector => `${selector.trim()} img`).join(',');
   function collectImages(selectors: string) {
-    for (const img of root.querySelectorAll(selectors)) {
-      if (img.closest('header, footer, nav, product-recommendations, [class*="recommend"], [class*="related"], [class*="upsell"], [class*="logo"], [class*="icon"]')) continue;
-      const width = Number(img.getAttribute('width')), height = Number(img.getAttribute('height'));
-      if ((width > 0 && width < 100) || (height > 0 && height < 100)) continue;
-      const src = galleryImageSource(img);
-      if (src) images.push(src);
-    }
+    images.push(...galleryImageSources(root.querySelectorAll(selectors), 'header, footer, nav, product-recommendations, [class*="recommend"], [class*="related"], [class*="upsell"], [class*="logo"], [class*="icon"]'));
   }
   collectImages(selectors + ', img.mainImage, [class*="productThumbnail"] img, .product__media img');
   // Color Me Shop (shop-pro.jp) pages list the product's alternate photos as /product/<pid>_oN.jpg thumbnails.

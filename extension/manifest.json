@@ -49,7 +49,8 @@
       "matches": [
         "https://*/*",
         "http://*/*"
-      ]
+      ],
+      "use_dynamic_url": true
     }
   ],
   "content_security_policy": {

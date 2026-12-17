@@ -1,9 +1,9 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import { extractGalleryHtml, streamStockistGalleries, prioritizeGallery, sampleCandidates, type Candidate } from '../src/background/stockists';
 import { cleanUrl, uniqueImages, stockistUrls, sheetThumbnailUrl } from '../src/shared/urls';
-import { callModel, MODELS, parseProviderResponse, parseDecision, parseDiscovery, parseJsonText, parseMatches, sanitizeProviderError } from '../src/shared/providers';
+import { callModel, isPlaceholderUrl, MODELS, parseProviderResponse, parseDecision, parseDiscovery, parseJsonText, parseMatches, sanitizeProviderError } from '../src/shared/providers';
 import { galleryImageSource } from '../src/shared/product-data';
-import { productFromMetadata } from '../src/content/extract';
+import { isClothingProduct, isLikelyProductUrl, productFromMetadata } from '../src/content/extract';
 import { CACHE_TTL_MS, cleanSearchTitle, extractStyleCode, isCacheFresh, LookupCoordinator } from '../src/background/pipeline';
 import { appendTelemetryRing, TELEMETRY_LIMIT, TELEMETRY_STORAGE_KEY } from '../src/background/telemetry';
 import { defaultSettings, type CachedState, type LookupState, type PageProduct } from '../src/shared/types';
@@ -11,6 +11,17 @@ import { defaultSettings, type CachedState, type LookupState, type PageProduct }
 const product: PageProduct = { url: 'https://boutique.test/products/coat', canonicalUrl: 'https://boutique.test/products/coat', storeDomain: 'boutique.test', brand: 'Lemaire', title: 'Light trench coat', galleryImages: ['https://boutique.test/coat.jpg'] };
 const noMatches: CachedState = { status: 'no_matches', searchedStockists: 2, reason: 'No exact match', totalCostUsd: .01, cachedAt: Date.now() };
 describe('product and gallery extraction', () => {
+  test('keeps watching the DOM only on likely product URLs', () => {
+    for (const url of ['https://shop.test/products/coat', 'https://shop.test/en/product/123', 'https://shop.test/item/9', 'https://shop.test/p/coat-1', 'https://shop.test/shop/coat', 'https://www.ssense.com/en-us/men']) expect(isLikelyProductUrl(url)).toBe(true);
+    for (const url of ['https://mail.google.com/mail/u/0/#inbox', 'https://github.com/org/repo/pull/1', 'https://docs.google.com/document/d/abc/edit', 'https://shop.test/']) expect(isLikelyProductUrl(url)).toBe(false);
+  });
+  test('recognizes plural garment names on sites outside the boutique allowlist', () => {
+    for (const title of ['Wide Pants', 'Selvedge Jeans', 'Wool Trousers', 'Leather Boots', 'Canvas Sneakers', 'Oxford Shirts', 'Rain Jackets', 'Wrap Dresses', 'Fleece Hoodies', 'Down Vests'])
+      expect(isClothingProduct(title, '', 'shop.example.test')).toBe(true);
+    for (const title of ['Collected Short Stories Book', 'Brass Table Lamp', 'Soy Candles', 'Ceramic Vase'])
+      expect(isClothingProduct(title, '', 'shop.example.test')).toBe(false);
+    expect(isClothingProduct('Wide Pants', 'Books', 'shop.example.test')).toBe(false);
+  });
   test('ignores inline SVG lazy srcsets and uses the real gallery src', () => {
     const attrs: Record<string, string> = { srcset: "data:image/svg+xml;utf8,<svg%20xmlns='http://www.w3.org/2000/svg'></svg>", src: '//plus81.id/cdn/shop/files/coat.jpg' };
     expect(galleryImageSource({ getAttribute: name => attrs[name] })).toBe(attrs.src);
@@ -230,7 +241,7 @@ describe('provider boundary', () => {
     expect(parseDiscovery(response.output, response.annotations).urls).toEqual([{ url: 'https://cited.test/products/coat', store: 'Cited store' }]);
     expect(parseDiscovery({ urls: [{ url: 'bad' }] }, annotations).urls).toHaveLength(1);
   });
-  test('merges grounded citations ahead of model-listed URLs and drops placeholder catalog URLs', () => {
+  test('merges grounded citations ahead of model-listed URLs and drops placeholder catalog URLs from model output only', () => {
     const annotations = [
       { url_citation: { url: 'https://namu-shop.com/products/work-pants', title: 'NAMU' } },
       { url_citation: { url: 'https://brand.test/products/coat', title: 'Brand' } },
@@ -251,10 +262,26 @@ describe('provider boundary', () => {
     expect(parseDiscovery(response.output, response.annotations).urls).toEqual([
       { url: 'https://namu-shop.com/products/work-pants', store: 'NAMU' },
       { url: 'https://brand.test/products/coat', store: 'Brand' },
+      // A grounded citation is a page search actually returned, so its odd-looking ID is kept.
+      { url: 'https://cited.test/item/000000000', store: 'Filler' },
       { url: 'https://in-part.net/products/yoko-sakamoto-work-5pocket-straight-pants', store: 'in-part' },
       { url: 'https://shop.test/products/coat?variant=44000000012345', store: 'Shop' },
       { url: 'https://andpheb.com/en/items/000000006809/', store: 'andPheb' },
     ]);
+  });
+  test('placeholder detection targets whole filler IDs, not real product slugs', () => {
+    for (const url of [
+      'https://shop.test/products/tee-1234567', 'https://shop.test/products/xxxl-hoodie', 'https://shop.test/item/2000000000',
+      'https://andpheb.com/en/items/000000006809/', 'https://shop.test/products/coat-123456-navy', 'https://shop.test/p/9999-black',
+      'https://shop.test/products/coat?variant=44000000012345',
+    ]) expect(isPlaceholderUrl(url)).toBe(false);
+    for (const url of [
+      'https://example.com/products/coat', 'https://shop.example.org/p/1', 'http://localhost/products/coat',
+      'https://deepinsideinc.com/item.php?id=123456', 'https://public-tokyo.com/shop/g/g123456789/', 'https://store.test/item/999999',
+      'https://www.arknets.co.jp/i/A10000000000000000000/', 'https://www.digital-mountain.net/shopdetail/000000012345/',
+      'https://store.test/item/00000000', 'https://store.test/products/xxxx', 'https://store.test/item/123456.html',
+    ]) expect(isPlaceholderUrl(url)).toBe(true);
+    expect(parseDiscovery({ urls: [{ url: 'https://shop.test/products/tee-1234567', store: 'Shop' }] }).urls).toEqual([{ url: 'https://shop.test/products/tee-1234567', store: 'Shop' }]);
   });
   test('disables optional reasoning and reserves reasoning tokens only for mandatory models', async () => {
     const fetchMock = spyOn(globalThis, 'fetch');

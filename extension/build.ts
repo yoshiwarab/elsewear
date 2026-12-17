@@ -28,7 +28,7 @@ for (const entry of [
     format: entry.format,
     minify: true,
     plugins: [solid],
-    define: { __ELSEWEAR_DEV_TELEMETRY__: JSON.stringify(process.env.ELSEWEAR_DEV_TELEMETRY === '1') },
+    define: { 'process.env.NODE_ENV': '"production"', __ELSEWEAR_DEV_TELEMETRY__: JSON.stringify(process.env.ELSEWEAR_DEV_TELEMETRY === '1') },
   });
   if (!result.success) throw new AggregateError(result.logs, `Could not bundle ${entry.name}`);
 }

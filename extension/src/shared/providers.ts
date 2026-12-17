@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Settings } from './types';
 
 export const MODELS = {
@@ -6,23 +6,23 @@ export const MODELS = {
   discovery: 'google/gemini-3.1-flash-lite:online',
   verification: 'google/gemini-3.1-flash-lite',
 };
-const usageSchema = z.object({ cost: z.coerce.number().nonnegative().nullable().catch(null) }).optional();
-const falResponseSchema = z.object({ output: z.string().nullable(), usage: usageSchema });
+const usageSchema = z.optional(z.object({ cost: z.catch(z.nullable(z.coerce.number().check(z.nonnegative())), null) }));
+const falResponseSchema = z.object({ output: z.nullable(z.string()), usage: usageSchema });
 const openRouterContentSchema = z.union([
-  z.string().nullable(),
-  z.array(z.object({ text: z.string().optional() }).passthrough()).transform(parts => parts.map(part => part.text ?? '').join('\n')),
+  z.nullable(z.string()),
+  z.pipe(z.array(z.looseObject({ text: z.optional(z.string()) })), z.transform(parts => parts.map(part => part.text ?? '').join('\n'))),
 ]);
 const openRouterResponseSchema = z.object({
-  choices: z.array(z.object({ message: z.object({ content: openRouterContentSchema, annotations: z.array(z.unknown()).optional() }) })).min(1),
+  choices: z.array(z.object({ message: z.object({ content: openRouterContentSchema, annotations: z.optional(z.array(z.unknown())) }) })).check(z.minLength(1)),
   usage: usageSchema,
 });
-const envelopeSchema = z.object({ error: z.unknown().optional(), choices: z.array(z.unknown()).optional().catch(undefined) });
-const choiceErrorSchema = z.object({ error: z.unknown().optional() });
-const finishSchema = z.object({ finish_reason: z.string().nullable().optional(), native_finish_reason: z.string().nullable().optional() });
+const envelopeSchema = z.object({ error: z.optional(z.unknown()), choices: z.catch(z.optional(z.array(z.unknown())), undefined) });
+const choiceErrorSchema = z.object({ error: z.optional(z.unknown()) });
+const finishSchema = z.object({ finish_reason: z.optional(z.nullable(z.string())), native_finish_reason: z.optional(z.nullable(z.string())) });
 const providerDetailSchema = z.union([
   z.string(),
-  z.object({ message: z.string().optional(), code: z.union([z.string(), z.number()]).optional(), msg: z.string().optional() })
-    .transform(value => [value.message ?? value.msg, value.code].filter(value => value !== undefined).join(' ')),
+  z.pipe(z.object({ message: z.optional(z.string()), code: z.optional(z.union([z.string(), z.number()])), msg: z.optional(z.string()) }),
+    z.transform(value => [value.message ?? value.msg, value.code].filter(value => value !== undefined).join(' '))),
 ]);
 export function sanitizeProviderError(text: string): string {
   return text.replace(/sk-or-[^\s"']+|Bearer\s+\S+|Key\s+\S+|data:image\/[^\s"']+/g, '[REDACTED]').replace(/\s+/g, ' ').trim().slice(0, 180);
@@ -45,21 +45,21 @@ export class ProviderError extends Error {
 }
 function extractErrorCode(raw: unknown): string | null {
   const parsed = z.object({
-    error: z.object({ code: z.union([z.string(), z.number()]).optional() }).passthrough().optional(),
-    detail: z.union([z.array(z.object({ type: z.string().optional() }).passthrough()), z.object({ code: z.union([z.string(), z.number()]).optional() }).passthrough()]).optional(),
+    error: z.optional(z.looseObject({ code: z.optional(z.union([z.string(), z.number()])) })),
+    detail: z.optional(z.union([z.array(z.looseObject({ type: z.optional(z.string()) })), z.looseObject({ code: z.optional(z.union([z.string(), z.number()])) })])),
   }).safeParse(raw);
   if (!parsed.success) return null;
   const code = parsed.data.error?.code ?? (Array.isArray(parsed.data.detail) ? parsed.data.detail[0]?.type : parsed.data.detail?.code);
   return code !== undefined ? String(code) : null;
 }
 function httpDetail(raw: unknown): string {
-  const parsed = z.object({ error: z.unknown().optional(), detail: z.unknown().optional() }).safeParse(raw);
+  const parsed = z.object({ error: z.optional(z.unknown()), detail: z.optional(z.unknown()) }).safeParse(raw);
   if (!parsed.success) return '';
   const detail = parsed.data.error ?? parsed.data.detail;
   return errorDetail(Array.isArray(detail) ? detail[0] : detail);
 }
 function providerName(provider: Settings['provider']): string { return provider === 'fal' ? 'fal.ai' : 'OpenRouter'; }
-function parseResponse<T>(schema: z.ZodType<T>, raw: unknown, stage: string): T {
+function parseResponse<T>(schema: z.ZodMiniType<T>, raw: unknown, stage: string): T {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) throw new Error(`${stage}: unexpected response format (${parsed.error.issues[0]?.path.join('.') || 'response'})`);
   return parsed.data;
@@ -158,10 +158,10 @@ export async function callModel(settings: Settings, request: ModelRequest) {
     throw new ProviderError(clean, { httpStatus: null, errorCode: null, latencyMs });
   }
 }
-export const discoverySchema = z.object({ urls: z.array(z.unknown()).nullish().transform(value => value ?? []) });
+export const discoverySchema = z.object({ urls: z.pipe(z.nullish(z.array(z.unknown())), z.transform(value => value ?? [])) });
 const discoveryEntrySchema = z.union([
-  z.string().transform(url => ({ url, store: '' })),
-  z.object({ url: z.string(), store: z.string().nullish().transform(value => value ?? '') }),
+  z.pipe(z.string(), z.transform(url => ({ url, store: '' }))),
+  z.object({ url: z.string(), store: z.pipe(z.nullish(z.string()), z.transform(value => value ?? '')) }),
 ]);
 function discoveryUrl(value: string): string | null {
   const markdown = /\[[^\]]*\]\((https?:\/\/[^\s]+)\)/.exec(value.trim());
@@ -170,48 +170,51 @@ function discoveryUrl(value: string): string | null {
   return parsed.success ? parsed.data : null;
 }
 // Search models sometimes invent catalog URLs with filler IDs (123456, A10000000000, 999999) instead of real ones.
+// Only a whole path segment or query value counts, so real slugs like /products/tee-1234567 or /item/2000000000 pass.
+// Leading zero padding of a real ID is fine (andpheb.com/en/items/000000006809/); a run of nothing but zeros is not.
+const FILLER_ID = /^(?:[a-z]{0,3}0*12345(?:6(?:7(?:8(?:9)?)?)?)?|[a-z]{0,3}10{12,}|0{6,}|([1-9])\1{5,}|x{3,})(?:\.[a-z]{2,5})?$/i;
 export function isPlaceholderUrl(url: string): boolean {
   const parsed = new URL(url);
+  if (/(?:^|\.)example\.(?:com|org|net)$|^localhost$/i.test(parsed.hostname)) return true;
   parsed.searchParams.delete('variant'); // Real Shopify variant IDs can contain long zero runs.
-  const path = parsed.pathname + parsed.search, hostname = parsed.hostname;
-  return /(?:^|\.)example\.(?:com|org|net)$/i.test(hostname)
-    // Leading zero padding is real (andpheb.com/en/items/000000006809/); zeros after a digit or repeated digits are filler.
-    || /123456|(?<!\d)0*12345(?!\d)|([1-9])\1{5,}|[1-9]0{8,}|(?<!\d)0{6,}(?!\d)|xxxx/i.test(path);
+  const segments = parsed.pathname.split('/').map(segment => { try { return decodeURIComponent(segment); } catch { return segment; } });
+  return [...segments, ...parsed.searchParams.values()].some(token => FILLER_ID.test(token));
 }
-const citationSchema = z.object({ url_citation: z.object({ url: z.string(), title: z.string().optional() }) });
+const citationSchema = z.object({ url_citation: z.object({ url: z.string(), title: z.optional(z.string()) }) });
 export function parseDiscovery(raw: unknown, annotations: unknown[] = []) {
   const parsed = discoverySchema.safeParse(raw);
   const listed = (parsed.success ? parsed.data.urls : []).flatMap(entry => {
     const parsedEntry = discoveryEntrySchema.safeParse(entry);
     if (!parsedEntry.success) return [];
     const url = discoveryUrl(parsedEntry.data.url);
-    return url ? [{ url, store: parsedEntry.data.store }] : [];
+    // Model-written URLs are ungrounded and may be invented; grounded citations below come from real search results.
+    return url ? [{ url, store: parsedEntry.data.store, placeholder: isPlaceholderUrl(url) }] : [];
   });
   const cited = annotations.flatMap(annotation => {
     const citation = citationSchema.safeParse(annotation);
     const url = citation.success ? discoveryUrl(citation.data.url_citation.url) : null;
-    return url && citation.success ? [{ url, store: citation.data.url_citation.title ?? '' }] : [];
+    return url && citation.success ? [{ url, store: citation.data.url_citation.title ?? '', placeholder: false }] : [];
   });
   // Citations are pages the search engine actually returned, so they lead; model-listed URLs fill in after each one.
   const merged = Array.from({ length: Math.max(cited.length, listed.length) }, (_, index) => [cited[index], listed[index]]).flat();
   const seen = new Set<string>();
   const urls = merged.flatMap(entry => {
-    if (!entry || isPlaceholderUrl(entry.url)) return [];
+    if (!entry || entry.placeholder) return [];
     const key = entry.url.replace(/\/$/, '');
     if (seen.has(key)) return [];
     seen.add(key);
-    return [entry];
+    return [{ url: entry.url, store: entry.store }];
   });
   return { urls: urls.slice(0, 20) };
 }
 export function parseDecision(raw: unknown, count: number) {
-  const parsed = parseResponse(z.object({ hasModelShot: z.boolean(), modelImageIndices: z.array(z.number().int()).optional(), reason: z.string() }), raw, 'Gallery check');
+  const parsed = parseResponse(z.object({ hasModelShot: z.boolean(), modelImageIndices: z.optional(z.array(z.int())), reason: z.string() }), raw, 'Gallery check');
   const indices = [...new Set((parsed.modelImageIndices ?? []).filter(index => index >= 1 && index <= count))];
   if (parsed.hasModelShot !== (indices.length > 0)) throw new Error('Gallery check: contradictory gallery decision.');
   return { ...parsed, modelImageIndices: indices };
 }
 export function parseMatches(raw: unknown, count: number) {
-  const parsed = parseResponse(z.object({ matches: z.array(z.object({ index: z.number().int(), confidence: z.number().min(0).max(1), view: z.string(), reason: z.string() })) }), raw, 'Photo verification');
+  const parsed = parseResponse(z.object({ matches: z.array(z.object({ index: z.int(), confidence: z.number().check(z.gte(0), z.lte(1)), view: z.string(), reason: z.string() })) }), raw, 'Photo verification');
   const seen = new Set<number>();
   return parsed.matches.filter(match => {
     if (match.index < 1 || match.index > count || match.confidence < 0.8 || seen.has(match.index)) return false;

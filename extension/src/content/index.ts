@@ -1,4 +1,4 @@
-import { extractProduct } from './extract';
+import { extractProduct, isLikelyProductUrl } from './extract';
 import { mountOverlay, type Overlay } from './overlay';
 import { extensionMessageSchema, stateReplySchema, type LookupState, type PageProduct } from '../shared/types';
 
@@ -48,17 +48,31 @@ chrome.runtime.onMessage.addListener((raw: unknown, _sender, respond) => {
 });
 let timer: ReturnType<typeof setTimeout> | undefined;
 function scheduleDetect(): void { clearTimeout(timer); timer = setTimeout(detect, 350); }
+// Watching every DOM change forever would cost CPU on busy non-shop pages (mail, docs, code review).
+// Observe for a few seconds after each navigation, and keep observing only on likely product URLs.
+const SETTLE_WINDOW_MS = 6_000;
 const observer = new MutationObserver(records => {
   if (records.some(record => !(record.target instanceof Element && record.target.closest('#elsewear-extension')))) scheduleDetect();
 });
-observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['href', 'src', 'content'] });
-window.addEventListener('popstate', () => {
+let observing = false, settleTimer: ReturnType<typeof setTimeout> | undefined;
+function watchDom(): void {
+  if (!observing) observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['href', 'src', 'content'] });
+  observing = true;
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => {
+    if (isLikelyProductUrl(location.href)) return;
+    observer.disconnect(); observing = false;
+  }, SETTLE_WINDOW_MS);
+}
+function checkUrl(): void {
   const next = stripHash(location.href);
   if (next === observedUrl) return;
-  observedUrl = next; current?.overlay.destroy(); current = null; scheduleDetect();
-});
-setInterval(() => {
-  const next = stripHash(location.href);
-  if (next !== observedUrl) { observedUrl = next; current?.overlay.destroy(); current = null; scheduleDetect(); }
-}, 800);
+  observedUrl = next; current?.overlay.destroy(); current = null;
+  scheduleDetect(); watchDom();
+}
+window.addEventListener('popstate', checkUrl);
+window.addEventListener('hashchange', checkUrl);
+// pushState from the page's own scripts fires no event a content script can hear; a string compare is cheap.
+setInterval(checkUrl, 800);
 detect();
+watchDom();
