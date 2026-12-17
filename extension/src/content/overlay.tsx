@@ -2,6 +2,7 @@ import { render } from '@solidjs/web';
 import { createSignal, For } from 'solid-js';
 import { Dialog, DialogBackdrop, DialogClose, DialogContent } from '@ui-sdk/solid/dialog';
 import type { LookupState, PageProduct } from '../shared/types';
+import { formatFitChip } from '../shared/fit-note';
 import { colors, tokenDeclarations, type, typeScale } from '../shared/tokens';
 import { measureTopBars, PILL_HEIGHT, pillTop } from './placement';
 
@@ -67,6 +68,16 @@ button:focus-visible,a:focus-visible { outline:2px solid var(--ew-red); outline-
 .prev svg { translate:1px 0; } .next svg { translate:-1px 0; }
 .caption { position:absolute; left:20px; bottom:16px; margin:0; ${type('sm')} color:var(--ew-ink-soft); }
 .caption b { font-weight:400; color:var(--ew-ink); }
+.fit-trigger { position:absolute; right:20px; bottom:14px; display:flex; align-items:center; gap:6px; height:30px; padding:0 9px 0 12px; border:0; border-radius:var(--ew-radius-pill); ${type('sm')} white-space:nowrap; color:var(--ew-ink); transition:color .2s, background-color .2s; }
+.fit-trigger.icon-only { width:30px; padding:0; justify-content:center; }
+.fit-trigger:hover, .fit-trigger:focus-visible, .fit-trigger[aria-expanded=true] { color:var(--ew-red); background:linear-gradient(rgba(255,255,255,.4),transparent 55%),rgba(255,255,255,.8); }
+.fit-trigger:focus-visible { outline:0; box-shadow:inset 0 0 0 2px var(--ew-red); }
+.fit-trigger svg { flex-shrink:0; width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.fit-popover { position:absolute; right:20px; bottom:52px; width:min(260px,calc(100% - 40px)); margin:0; padding:14px 16px; border-radius:14px; text-align:left; }
+.fit-kicker { margin:0 0 4px; ${type('sm')} color:var(--ew-ink-muted); }
+.fit-sentence { margin:0; ${type('md')} color:var(--ew-ink); }
+.fit-ai { margin:10px 0 0; padding-top:10px; border-top:1px solid var(--ew-rule); ${type('sm')} color:var(--ew-ink-muted); }
+.fit-ai.solo { margin:0; padding:0; border:0; color:var(--ew-ink-soft); }
 .error { position:absolute; left:50%; top:50%; translate:-50% -50%; max-width:280px; padding:14px 18px; border-radius:14px; text-align:center; ${type('sm')} }
 
 .tools { position:absolute; top:14px; right:14px; width:${toolsWidth}px; height:${2 * lobe}px; -webkit-mask:${toolsMask}; mask:${toolsMask}; box-shadow:none; }
@@ -81,6 +92,7 @@ button:focus-visible,a:focus-visible { outline:2px solid var(--ew-red); outline-
 .product { margin:0; padding:0 0 14px; ${type('sm')} font-weight:400; color:var(--ew-ink-soft); border-bottom:1px solid var(--ew-rule); }
 .list { flex:1; min-height:0; overflow:auto; margin:0 -6px; padding:0 6px; scrollbar-width:thin; }
 .thumb { display:flex; align-items:center; gap:14px; width:100%; padding:9px 0; border:0; border-bottom:1px solid var(--ew-rule); background:transparent; text-align:left; }
+.thumb:last-child { border-bottom:0; }
 .thumb img { flex-shrink:0; display:block; width:32px; height:40px; object-fit:cover; border-radius:4px; background:rgba(255,255,255,.6); outline:1px solid rgba(0,0,0,.06); outline-offset:0; transition:outline-color .2s; }
 .thumb[aria-current=true] img { outline:1.5px solid var(--ew-red); outline-offset:2px; }
 .thumb:focus-visible { outline-offset:-2px; border-radius:6px; }
@@ -88,9 +100,7 @@ button:focus-visible,a:focus-visible { outline:2px solid var(--ew-red); outline-
 .thumb > span { min-width:0; }
 .thumb:hover .domain, .thumb[aria-current=true] .domain { color:var(--ew-red); }
 .view { display:block; margin-top:2px; ${type('sm')} color:var(--ew-ink-muted); }
-.meta { padding-top:16px; }
-.model-note { margin:0 0 6px; ${type('md')} color:var(--ew-ink); }
-.note { margin:0 0 14px; ${type('sm')} color:var(--ew-ink-muted); }
+.meta { padding-top:0; }
 .source-row { padding-top:12px; border-top:1px solid var(--ew-rule); }
 .source { color:var(--ew-ink); ${type('sm')} text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; transition:color .2s; } .source:hover { color:var(--ew-red); }
 
@@ -100,6 +110,7 @@ button:focus-visible,a:focus-visible { outline:2px solid var(--ew-red); outline-
   .figure { padding:0 56px; }
   .arrow { width:38px; height:36px; } .prev { left:12px; border-radius:18px 10px 10px 18px; } .next { right:12px; border-radius:10px 18px 18px 10px; }
   .wordmark { height:34px; padding:0 16px; }
+  .fit-trigger { right:12px; bottom:10px; } .fit-popover { right:12px; bottom:48px; width:min(260px,calc(100% - 24px)); }
   .panel { position:relative; inset:auto; width:auto; margin:0 10px 10px; flex:0 0 auto; border-radius:32px 32px 14px 14px; padding:24px 20px 16px; }
   .list { max-height:none; overflow:visible; }
 }
@@ -165,11 +176,36 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
   const [place, setPlace] = createSignal({ top: 'auto', bottom: '24px', right: '24px' });
   const matches = () => { const current = state(); return current.status === 'ready' ? current.matches : []; };
   const match = () => matches()[selected()];
+  // The fit popover opens while the pointer rests on the chip or popover, while the chip has keyboard focus, or once
+  // a click pins it. A pin lasts until a second click, Escape, a photo switch or a click anywhere else.
+  const [fitHover, setFitHover] = createSignal(false);
+  const [fitFocus, setFitFocus] = createSignal(false);
+  const [fitPinned, setFitPinned] = createSignal(false);
+  const fitOpen = () => !!match() && (fitPinned() || fitHover() || fitFocus());
+  let fitTrigger: HTMLButtonElement | undefined;
+  let fitPopover: HTMLDivElement | undefined;
+  let fitLeave: ReturnType<typeof setTimeout> | undefined;
+  function hoverFit(on: boolean): void {
+    clearTimeout(fitLeave);
+    // A short grace period carries the pointer across the gap between chip and popover without a flicker.
+    if (on) setFitHover(true); else fitLeave = setTimeout(() => setFitHover(false), 120);
+  }
+  function closeFit(): void { clearTimeout(fitLeave); setFitHover(false); setFitFocus(false); setFitPinned(false); }
+  function onFitKey(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || !fitOpen()) return;
+    // Escape closes the popover first; only a second Escape closes the gallery.
+    event.preventDefault(); event.stopPropagation(); closeFit(); fitTrigger?.blur();
+  }
+  function onShadowPointer(event: Event): void {
+    if (!fitPinned()) return;
+    const path = event.composedPath();
+    if (!path.some(node => node === fitTrigger || node === fitPopover)) closeFit();
+  }
   let closeButton: HTMLButtonElement | undefined;
   let pillWrap: HTMLDivElement | undefined;
   let frame = 0;
 
-  function select(index: number): void { setSelected(index); setPhotoFailed(false); }
+  function select(index: number): void { setSelected(index); setPhotoFailed(false); closeFit(); }
   function move(amount: number): void {
     const count = matches().length;
     if (count) select((selected() + amount + count) % count);
@@ -231,6 +267,22 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
               <button class="arrow prev glass" aria-label="Previous photo" type="button" hidden={matches().length < 2} onClick={() => move(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></button>
               <button class="arrow next glass" aria-label="Next photo" type="button" hidden={matches().length < 2} onClick={() => move(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></button>
               <p class="caption" hidden={!match()}><b>{match()?.sourceDomain}</b>{match()?.view ? <> · {match()?.view}</> : null}{sameCutNote(match()) ? <> · {sameCutNote(match())}</> : null}</p>
+              <button ref={element => { fitTrigger = element; }} class={['fit-trigger', 'glass', { 'icon-only': !match()?.modelNote }]} type="button" hidden={!match()}
+                aria-label={match()?.modelNote ? `Fit details: ${match()?.modelNote}` : 'Match info'} aria-expanded={fitOpen() ? 'true' : 'false'} aria-controls="ew-fit-popover"
+                onMouseEnter={() => hoverFit(true)} onMouseLeave={() => hoverFit(false)} onKeyDown={onFitKey}
+                onFocusIn={event => { if ((event.currentTarget as HTMLElement).matches(':focus-visible')) setFitFocus(true); }} onFocusOut={() => setFitFocus(false)}
+                onClick={() => { const pinned = !fitPinned(); setFitPinned(pinned); if (!pinned) { clearTimeout(fitLeave); setFitHover(false); setFitFocus(false); } }}>
+                {match()?.modelNote ? <span>{formatFitChip(match()!.modelNote!)}</span> : null}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 7.75v.01" /></svg>
+              </button>
+              <div ref={element => { fitPopover = element; }} id="ew-fit-popover" class="fit-popover glass" role="region" aria-label="Fit and match details" hidden={!fitOpen()}
+                onMouseEnter={() => hoverFit(true)} onMouseLeave={() => hoverFit(false)} onKeyDown={onFitKey}>
+                {match()?.modelNote ? <>
+                  <p class="fit-kicker">From {match()?.sourceDomain}</p>
+                  <p class="fit-sentence">{match()?.modelNote}</p>
+                </> : null}
+                <p class={['fit-ai', { solo: !match()?.modelNote }]}>{sameCutNote(match()) ? `${sameCutNote(match())}. AI-verified same garment cut in a different color or wash.` : 'AI-verified match. Compare the details before you buy.'}</p>
+              </div>
               <div class="error glass" role="status" hidden={!photoFailed()}>Photo unavailable. View it at the stockist using the link beside it.</div>
             </div>
             <div class="tools glass">
@@ -253,8 +305,6 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
                 )}</For>
               </div>
               <div class="meta">
-                <p class="model-note" hidden={!match()?.modelNote}>{match()?.modelNote ?? ''}</p>
-                <p class="note">{sameCutNote(match()) ? `${sameCutNote(match())}. AI-verified same garment cut in a different color or wash.` : 'AI-verified match. Compare the details before you buy.'}</p>
                 <div class="source-row"><a class="source" target="_blank" rel="noopener noreferrer" href={match()?.sourcePageUrl}>{match() ? `via ${match()?.sourceDomain} ↗` : ''}</a></div>
               </div>
             </aside>
@@ -270,12 +320,13 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
   if (gallery) resizeObserver.observe(gallery);
   window.addEventListener('keydown', onKey, true);
   host.addEventListener('keydown', isolate);
+  shadow.addEventListener('pointerdown', onShadowPointer);
   window.addEventListener('scroll', schedule, { passive: true });
   window.addEventListener('resize', schedule, { passive: true });
   function update(next: LookupState): void {
     host.dataset.status = next.status;
     setState(next); setDismissed(false);
-    if (next.status !== 'ready') setOpened(false);
+    if (next.status !== 'ready') { setOpened(false); closeFit(); }
     else setSelected(index => Math.max(0, Math.min(index, next.matches.length - 1)));
     position();
   }
@@ -283,7 +334,7 @@ export function mountOverlay(product: PageProduct, gallery: Element | null, acti
   return {
     update, open,
     destroy() {
-      dispose(); resizeObserver.disconnect(); cancelAnimationFrame(frame); host.remove();
+      dispose(); clearTimeout(fitLeave); resizeObserver.disconnect(); cancelAnimationFrame(frame); host.remove();
       window.removeEventListener('keydown', onKey, true); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule);
     },
   };

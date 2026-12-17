@@ -1,6 +1,7 @@
-import { parse, type HTMLElement } from 'node-html-parser';
+import { parse, HTMLElement, TextNode, type Node } from 'node-html-parser';
 import * as z from 'zod/mini';
 import { jsonLdProductSchema, gallerySelector, galleryImageSource, galleryImageSources, imageStrings } from '../shared/product-data';
+import { extractModelNote } from '../shared/fit-note';
 import { cleanUrl, fetchPublic, imageKey, uniqueImages } from '../shared/urls';
 import type { LoadedImage } from './contact-sheet';
 
@@ -9,7 +10,28 @@ export type LoadedCandidate = Candidate & LoadedImage;
 const shopifySchema = z.object({ product: z.object({ title: z.string(), body_html: z.optional(z.nullable(z.string())), images: z.array(z.object({ src: z.string() })) }) });
 // Compares names by their letters and digits only: og:title often quotes or punctuates what the alt text does not.
 function normalizeName(text: string): string { return text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
-function modelNote(text: string): string | undefined { return text.replace(/\s+/g, ' ').match(/.{0,30}model\s+(?:is|wears|wearing|height|measures).{0,180}/i)?.[0].trim(); }
+// Phrasing tags that sit inside a sentence ("Model is <strong>186 cm</strong>") join their neighbours; every other
+// element is its own run of text. Without the break, textContent glues "ADD TO BAG" and "SIZE GUIDE" onto the note.
+const INLINE_TAGS = new Set(['strong', 'em', 'b', 'i', 'u', 's', 'small', 'sup', 'sub', 'abbr', 'mark', 'q', 'cite', 'code', 'time', 'data', 'bdi', 'bdo', 'font', 'nobr', 'wbr']);
+const SKIPPED_TAGS = new Set(['script', 'style', 'noscript', 'template', 'svg', 'head', 'iframe', 'select', 'option']);
+/** The visible text of `node` with a newline between elements, so a sentence in one element never runs into the next. */
+export function blockText(node: Node): string {
+  const parts: string[] = [];
+  (function walk(current: Node): void {
+    if (current instanceof TextNode) { parts.push(current.text); return; }
+    if (!(current instanceof HTMLElement)) return;
+    const tag = current.rawTagName?.toLowerCase() ?? '';
+    if (SKIPPED_TAGS.has(tag)) return;
+    if (tag === 'br') { parts.push('\n'); return; }
+    const inline = INLINE_TAGS.has(tag);
+    if (!inline && tag) parts.push('\n');
+    current.childNodes.forEach(walk);
+    if (!inline && tag) parts.push('\n');
+  })(node);
+  return parts.join('').replace(/[^\S\n]+/g, ' ').replace(/ *\n[\s]*/g, '\n').trim();
+}
+/** The model-fit sentence in an HTML page or fragment. */
+export function modelNoteFromHtml(root: HTMLElement): string | undefined { return extractModelNote(blockText(root)); }
 export function extractGalleryHtml(html: string, url: string, options: { broad?: boolean } = {}): { images: string[]; modelNote?: string } {
   const root = parse(html), images: string[] = [];
   function collect(value: unknown, inProduct = false): void {
@@ -82,7 +104,7 @@ export function extractGalleryHtml(html: string, url: string, options: { broad?:
   const og = root.querySelector('meta[property="og:image"]')?.getAttribute('content');
   if (og) images.push(og);
   if (options.broad && uniqueImages(images, url).length < 3) collectImages('main img, article img, .content img, body img');
-  return { images: uniqueImages(images, url), modelNote: modelNote(root.querySelector('main')?.textContent || root.textContent) };
+  return { images: uniqueImages(images, url), modelNote: modelNoteFromHtml(root.querySelector('main') ?? root) };
 }
 async function get(url: string, signal = AbortSignal.timeout(5_000)) {
   const response = await fetchPublic(url, { signal, credentials: 'omit' });
@@ -98,7 +120,7 @@ export async function fetchStockistGallery(pageUrl: string, options: { broad?: b
       const product = shopifySchema.parse(await (await get(jsonUrl.href, signal)).json()).product;
       const images = uniqueImages(product.images.map(image => image.src), url);
       if (images.length) {
-        const note = modelNote(parse(product.body_html || '').textContent);
+        const note = modelNoteFromHtml(parse(product.body_html || ''));
         return images.map(imageUrl => ({ imageUrl, sourcePageUrl: url, sourceDomain: new URL(url).hostname.replace(/^www\./, ''), modelNote: note }));
       }
     } catch { /* Non-Shopify and protected JSON endpoints fall back to HTML. */ }
