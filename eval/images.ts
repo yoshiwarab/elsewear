@@ -1,9 +1,12 @@
 import sharp from "sharp";
 import { sheetThumbnailUrl } from "../extension/src/shared/urls";
+import { recordSheet } from "./hooks";
 export type Bitmap = {
   bytes: Buffer;
   width: number;
   height: number;
+  /** Image URL the bitmap was loaded from; lets the eval name each contact-sheet tile. */
+  sourceUrl?: string;
   close: () => void;
 };
 export type LoadedImage = { imageUrl: string; bitmap: Bitmap };
@@ -35,7 +38,7 @@ export async function loadImage(
     height = Math.round(height * scale);
     bytes = await sharp(bytes).resize(width, height).png().toBuffer();
   }
-  return { imageUrl, bitmap: { bytes, width, height, close() {} } };
+  return { imageUrl, bitmap: { bytes, width, height, sourceUrl: imageUrl, close() {} } };
 }
 export async function contactSheet(
   items: { bitmap: Bitmap; label: string; target?: boolean }[],
@@ -86,5 +89,10 @@ export async function contactSheet(
     .composite(composites)
     .jpeg({ quality: 78 })
     .toBuffer();
-  return `data:image/jpeg;base64,${bytes.toString("base64")}`;
+  const dataUrl = `data:image/jpeg;base64,${bytes.toString("base64")}`;
+  recordSheet(
+    dataUrl,
+    items.map((item) => item.bitmap.sourceUrl ?? ""),
+  );
+  return dataUrl;
 }

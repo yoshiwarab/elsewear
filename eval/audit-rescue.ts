@@ -1,10 +1,13 @@
 import "./register";
-import { context, spend, type Context } from "./hooks";
+import { context, currentModelStage, spend, type Context } from "./hooks";
 import { extract } from "./extract";
 import { contactSheet, loadImage } from "./images";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
+import { loadDataset } from "./dataset";
 const { runPipeline } = await import("../extension/src/background/pipeline");
 if (!process.env.FAL_KEY) throw Error("Run with op injection");
+const { dataset } = await loadDataset();
+await mkdir("eval/out/baseline/audit", { recursive: true });
 const rescues = [
   {
     id: "tres-bien-the-trilogy-tapes-sachsenspiegel-long-sleeve-t-shirt-black-ttt16ls003",
@@ -28,15 +31,12 @@ const interceptor: typeof fetch = Object.assign(
   ) => {
     if (
       String(input).startsWith("https://fal.run/") &&
-      typeof init?.body === "string"
-    ) {
-      const body = JSON.parse(init.body);
-      if (body.prompt?.startsWith("Search the web"))
-        return Response.json({
-          output: JSON.stringify({ urls: [{ url: injectedUrl }] }),
-          usage: { cost: 0 },
-        });
-    }
+      currentModelStage() === "Stockist search"
+    )
+      return Response.json({
+        output: JSON.stringify({ urls: [{ url: injectedUrl }] }),
+        usage: { cost: 0 },
+      });
     return native(input, init);
   },
   { preconnect: native.preconnect },
@@ -46,11 +46,11 @@ const results = [];
 try {
   for (const rescue of rescues) {
     injectedUrl = rescue.url;
-    const baseline = await Bun.file(
-      `eval/out/baseline/${rescue.id}.json`,
-    ).json();
-    const { product } = await extract(baseline.url);
+    const item = dataset.items.find((i) => i.id === rescue.id);
+    if (!item) throw Error(`${rescue.id} is not in eval/dataset.json`);
+    const { product } = await extract(item.url);
     const c: Context = {
+      id: rescue.id,
       started: performance.now(),
       models: [],
       stockists: [],

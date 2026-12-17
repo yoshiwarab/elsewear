@@ -20,6 +20,7 @@
   },
   "include": [
     "prototype/**/*.ts",
+    "eval/**/*.ts",
     "extension/**/*.ts",
     "extension/**/*.tsx"
   ]
