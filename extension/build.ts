@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import sharp from 'sharp';
 import { transform } from '@solidjs/compiler';
 import type { BunPlugin } from 'bun';
+import { tokenCss } from './src/shared/tokens';
 const root = import.meta.dir, out = resolve(root, 'dist');
 const solid: BunPlugin = {
   name: 'solid',
@@ -36,6 +37,8 @@ await Promise.all([
   copyFile(resolve(root, 'manifest.json'), resolve(out, 'manifest.json')),
   copyFile(resolve(root, 'src/popup/popup.html'), resolve(out, 'popup.html')),
   copyFile(resolve(root, 'src/popup/popup.css'), resolve(out, 'popup.css')),
+  // The popup reads the same tokens the overlay injects into its shadow root.
+  Bun.write(resolve(out, 'tokens.css'), tokenCss),
   ...fonts.map(name => copyFile(resolve(root, 'src/assets/fonts', name), resolve(out, 'fonts', name))),
   ...[16, 48, 128].map(size => sharp(Buffer.from(`<svg width="128" height="128" xmlns="http://www.w3.org/2000/svg"><rect width="128" height="128" rx="28" fill="#24261f"/><path d="M37 64H91A27 27 0 1 0 83.1 83.1" fill="none" stroke="#f8f8ef" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>`)).resize(size, size).png().toFile(resolve(out, `icons/${size}.png`))),
 ]);

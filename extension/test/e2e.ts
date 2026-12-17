@@ -129,6 +129,10 @@ export async function runLiveE2E() {
     const popup = await context.newPage();
     await popup.setViewportSize({ width: 320, height: 740 });
     await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    // A saved key folds the provider and key form behind its disclosure row.
+    const disclosure = popup.locator('button[aria-controls="api-settings"]');
+    await disclosure.getByText('Saved').waitFor();
+    if (await disclosure.getAttribute('aria-expanded') === 'false') await disclosure.click();
     await popup.getByRole('button', { name: 'Save settings', exact: true }).waitFor();
     assert.equal(await popup.getByLabel('API key', { exact: false }).getAttribute('type'), 'password');
     assert(await popup.getByLabel('API key', { exact: false }).evaluate(input => input instanceof HTMLInputElement && input.value.length > 0));

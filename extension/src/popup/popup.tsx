@@ -36,6 +36,9 @@ function Popup() {
   const [saveStatus, setSaveStatus] = createSignal('');
   const [cacheCount, setCacheCount] = createSignal(0);
   const [failed, setFailed] = createSignal(false);
+  // The provider and key form folds behind one row once a key is saved, and opens by itself while none is.
+  const [savedKey, setSavedKey] = createSignal(false);
+  const [expanded, setExpanded] = createSignal(true);
   let activeTabId: number | undefined;
   let keyInput: HTMLInputElement | undefined;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -45,12 +48,16 @@ function Popup() {
     return product() ? viewFor(state()) : noProduct;
   };
   const keysUrl = () => providers.find(item => item.value === provider())?.keysUrl;
+  const providerLabel = () => providers.find(item => item.value === provider())?.label ?? '';
   function flash(message: string): void {
     clearTimeout(saveTimer); setSaveStatus(message);
     if (message === 'Saved') saveTimer = setTimeout(() => setSaveStatus(''), 2500);
   }
   async function persist(settings: Settings): Promise<void> {
     await chrome.storage.local.set({ settings: settingsSchema.parse(settings) });
+    const hasKey = settings.apiKey.trim().length > 0;
+    setSavedKey(hasKey);
+    if (!hasKey) setExpanded(true);
     flash('Saved');
   }
   async function refreshCacheCount(): Promise<void> {
@@ -68,7 +75,11 @@ function Popup() {
   }
   async function primary(): Promise<void> {
     const saved = await getSettings();
-    if (state().status === 'needs_key' && !saved.apiKey.trim()) { keyInput?.focus(); return; }
+    if (state().status === 'needs_key' && !saved.apiKey.trim()) {
+      setExpanded(true);
+      requestAnimationFrame(() => keyInput?.focus());
+      return;
+    }
     const current = product();
     if (activeTabId === undefined || !current) return;
     if (state().status === 'ready') { await chrome.tabs.sendMessage(activeTabId, { type: 'OPEN_GALLERY' }); window.close(); return; }
@@ -82,6 +93,8 @@ function Popup() {
   async function init(): Promise<void> {
     const settings = await getSettings();
     setProvider(settings.provider); setApiKey(settings.apiKey); setAutoDetect(settings.autoDetect);
+    const hasKey = settings.apiKey.trim().length > 0;
+    setSavedKey(hasKey); setExpanded(!hasKey);
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
     const active = tabs[0];
     if (active?.url?.startsWith(chrome.runtime.getURL(''))) {
@@ -116,7 +129,7 @@ function Popup() {
 
   return (
     <>
-      <header><div class="wordmark" aria-label="Elsewear" role="img">eLSEWEaR</div><span class="header-arrow" aria-hidden="true">↗</span></header>
+      <header><div class="wordmark" aria-label="Elsewear" role="img">eLSEWEaR</div></header>
       <main>
         <section class="product-section">
           <div class="eyebrow">On this page</div>
@@ -134,8 +147,11 @@ function Popup() {
           }}><SwitchThumb /></Switch>
         </Field>
         <section class="settings">
-          <div class="eyebrow">Your key. Your account.</div>
-          <form onSubmit={event => {
+          <button class="disclosure" type="button" aria-expanded={expanded() ? 'true' : 'false'} aria-controls="api-settings" onClick={() => setExpanded(open => !open)}>
+            <span>API key</span>
+            <span class="disclosure-meta">{providerLabel()} · {savedKey() ? 'Saved' : 'Not set'}<span class="chevron" aria-hidden="true">▾</span></span>
+          </button>
+          <form id="api-settings" class="api-form" hidden={!expanded()} onSubmit={event => {
             event.preventDefault();
             void persist({ provider: provider(), apiKey: apiKey().trim(), autoDetect: autoDetect() }).catch(() => flash('Could not save'));
           }}>
@@ -158,7 +174,7 @@ function Popup() {
             <div class="save-row"><button class="save" type="submit">Save settings</button><span class="save-status" role="status">{saveStatus()}</span></div>
           </form>
         </section>
-        <footer><span>{cacheCount()} cached products · 24h</span><button type="button" onClick={() => { void clearCache(); }}>Clear cache</button></footer>
+        <footer><span>{cacheCount()} cached {cacheCount() === 1 ? 'product' : 'products'} · 24h</span><button type="button" onClick={() => { void clearCache(); }}>Clear cache</button></footer>
       </main>
     </>
   );
