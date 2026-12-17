@@ -1,4 +1,4 @@
-import { parse } from 'node-html-parser';
+import { parse, type HTMLElement } from 'node-html-parser';
 import * as z from 'zod/mini';
 import { jsonLdProductSchema, gallerySelector, galleryImageSource, galleryImageSources, imageStrings } from '../shared/product-data';
 import { cleanUrl, fetchPublic, imageKey, uniqueImages } from '../shared/urls';
@@ -7,6 +7,8 @@ import type { LoadedImage } from './contact-sheet';
 export type Candidate = { imageUrl: string; sourcePageUrl: string; sourceDomain: string; modelNote?: string };
 export type LoadedCandidate = Candidate & LoadedImage;
 const shopifySchema = z.object({ product: z.object({ title: z.string(), body_html: z.optional(z.nullable(z.string())), images: z.array(z.object({ src: z.string() })) }) });
+// Compares names by their letters and digits only: og:title often quotes or punctuates what the alt text does not.
+function normalizeName(text: string): string { return text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
 function modelNote(text: string): string | undefined { return text.replace(/\s+/g, ' ').match(/.{0,30}model\s+(?:is|wears|wearing|height|measures).{0,180}/i)?.[0].trim(); }
 export function extractGalleryHtml(html: string, url: string, options: { broad?: boolean } = {}): { images: string[]; modelNote?: string } {
   const root = parse(html), images: string[] = [];
@@ -25,10 +27,49 @@ export function extractGalleryHtml(html: string, url: string, options: { broad?:
     try { collect(JSON.parse(script.textContent), /product/i.test(script.id)); } catch { /* Continue with other gallery sources. */ }
   }
   const selectors = gallerySelector.split(',').map(selector => `${selector.trim()} img`).join(',');
+  // Product cards (related, recently viewed, "you might also like" carousels) reuse gallery-like class names. Their
+  // photos link to another product page, while a real gallery's images link nowhere, to themselves or to a zoom image.
+  const ownPath = (() => { try { return new URL(url).pathname.replace(/\/$/, ''); } catch { return ''; } })();
+  function linksToOtherPage(img: HTMLElement): boolean {
+    const href = img.closest('a[href]')?.getAttribute('href')?.trim();
+    if (!href || href.startsWith('#') || /^javascript:/i.test(href)) return false;
+    try {
+      const target = new URL(href, url);
+      if (/\.(?:jpe?g|png|webp|avif|gif)$/i.test(target.pathname)) return false;
+      return target.hostname !== new URL(url).hostname || target.pathname.replace(/\/$/, '') !== ownPath;
+    } catch { return false; }
+  }
+  const excluded = 'header, footer, nav, product-recommendations, [class*="recommend"], [id*="recommend"], [class*="related"], [id*="related"], [class*="upsell"], [class*="also-like"], [class*="recently"], .products, [class*="logo"], [class*="icon"]';
   function collectImages(selectors: string) {
-    images.push(...galleryImageSources(root.querySelectorAll(selectors), 'header, footer, nav, product-recommendations, [class*="recommend"], [class*="related"], [class*="upsell"], [class*="logo"], [class*="icon"]'));
+    images.push(...galleryImageSources(root.querySelectorAll(selectors).filter(img => !linksToOtherPage(img)), excluded));
   }
   collectImages(selectors + ', img.mainImage, [class*="productThumbnail"] img, .product__media img');
+  // Galleries without a recognizable container: images whose alt text is the product's own name are its photos.
+  const name = normalizeName(root.querySelector('meta[property="og:title"]')?.getAttribute('content') ?? root.querySelector('h1')?.textContent ?? '');
+  if (name.length >= 8) {
+    const named = root.querySelectorAll('img[alt]').filter(img => {
+      const alt = normalizeName(img.getAttribute('alt') ?? '');
+      return (alt === name || alt.startsWith(`${name} `)) && !linksToOtherPage(img);
+    });
+    images.push(...galleryImageSources(named, excluded));
+  }
+  // Or whose file sits beside og:image and shares its product-id prefix, e.g. /pm/73036_316299_pm.jpg and /pm/73036_316297_pm.jpg.
+  const ogImage = root.querySelector('meta[property="og:image"]')?.getAttribute('content');
+  const ogPath = (() => { try { return ogImage ? new URL(ogImage, url).pathname : ''; } catch { return ''; } })();
+  const prefix = ogPath.split('/').pop()?.match(/^([a-z0-9]*\d[a-z0-9]*)[_-]/i)?.[1];
+  // Only as a fallback: on a recognized gallery the same prefix mostly names size variants of photos already found.
+  if (prefix && prefix.length >= 4 && uniqueImages(images, url).length < 3) {
+    const directory = ogPath.slice(0, ogPath.lastIndexOf('/') + 1);
+    const siblings = root.querySelectorAll('img').filter(img => {
+      const src = galleryImageSource(img);
+      if (!src || linksToOtherPage(img)) return false;
+      try {
+        const path = new URL(src, url).pathname;
+        return path.startsWith(directory) && new RegExp(`^${prefix}[_-]`, 'i').test(path.slice(directory.length));
+      } catch { return false; }
+    });
+    images.push(...galleryImageSources(siblings, excluded));
+  }
   // Color Me Shop (shop-pro.jp) pages list the product's alternate photos as /product/<pid>_oN.jpg thumbnails.
   const pid = new URL(url).searchParams.get('pid');
   if (pid && /^\d+$/.test(pid)) {
@@ -79,6 +120,39 @@ export function prioritizeGallery(list: Candidate[]): Candidate[] {
     .map((candidate, index) => ({ candidate, priority: rank(candidate.imageUrl), index }))
     .sort((a, b) => a.priority - b.priority || a.index - b.index)
     .map(entry => entry.candidate);
+}
+function detailRank(url: string): number {
+  try { return DETAIL_HINT.test(new URL(url).pathname.split('/').pop() ?? '') ? 1 : 0; } catch { return 0; }
+}
+/**
+ * Unchecked photos from the stockist pages that produced a verified match, nearest the matched photo first. A page's
+ * other angles usually sit next to the photo that matched (front, side, back of the same shoot), so slot idx+1, idx-1,
+ * idx+2, ... are tried before distant ones; several winning pages share the budget round-robin.
+ */
+export function adjacentCandidates(lists: Candidate[][], winners: { imageUrl: string }[], skip: Set<string>, limit = 8): Candidate[] {
+  const winnerKeys = new Set(winners.map(winner => imageKey(winner.imageUrl)));
+  const queues = lists.flatMap(list => {
+    const anchors = list.flatMap((candidate, index) => winnerKeys.has(imageKey(candidate.imageUrl)) ? [index] : []);
+    if (!anchors.length) return [];
+    return [list
+      .map((candidate, index) => {
+        const offsets = anchors.map(anchor => index - anchor);
+        const distance = Math.min(...offsets.map(Math.abs));
+        return { candidate, index, distance, before: !offsets.some(offset => offset === distance), detail: detailRank(candidate.imageUrl) };
+      })
+      .filter(entry => entry.distance > 0 && !skip.has(imageKey(entry.candidate.imageUrl)))
+      .sort((a, b) => a.distance - b.distance || a.detail - b.detail || Number(a.before) - Number(b.before) || a.index - b.index)
+      .map(entry => entry.candidate)];
+  });
+  const seen = new Set<string>(), picked: Candidate[] = [];
+  for (let rank = 0; picked.length < limit && queues.some(queue => rank < queue.length); rank++) {
+    for (const queue of queues) {
+      const candidate = queue[rank];
+      if (!candidate || picked.length >= limit || seen.has(imageKey(candidate.imageUrl))) continue;
+      seen.add(imageKey(candidate.imageUrl)); picked.push(candidate);
+    }
+  }
+  return picked;
 }
 export function sampleCandidates(lists: Candidate[][]): Candidate[] {
   const ordered = lists.map(prioritizeGallery);

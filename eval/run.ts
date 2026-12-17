@@ -147,6 +147,7 @@ async function runItem(item: DatasetItem) {
       pipelineLatencyMs = 0,
       tier1Matched = false,
       tierUsed: 1 | 2 = 1,
+      matchKind: "exact" | "different_colorway" | null = null,
       styleCode: string | null = null;
     try {
       const { product } = await extract(item.url);
@@ -174,7 +175,10 @@ async function runItem(item: DatasetItem) {
       totalLatencyMs = Math.round(performance.now() - started);
       pipelineLatencyMs = Math.round(performance.now() - pipelineStarted);
       resultStatus = result.status;
-      if (result.status === "ready") matches = result.matches;
+      if (result.status === "ready") {
+        matches = result.matches;
+        matchKind = result.matchKind ?? "exact";
+      }
       if (result.status === "ready" || result.status === "no_matches") {
         tier1Matched = result.tier1Matched ?? result.status === "ready";
         tierUsed = result.tierUsed ?? 1;
@@ -249,6 +253,7 @@ async function runItem(item: DatasetItem) {
       tierUsed,
       tier1Matched,
       finalMatched: matches.length > 0,
+      matchKind,
       totalMatches: matches.length,
       matchDomains: [...new Set(matches.map((m) => m.sourceDomain))],
       matchedUrls: matches.map((m) => m.imageUrl),
@@ -295,7 +300,7 @@ async function runItem(item: DatasetItem) {
     for (const [n, m] of c.models.entries())
       if (m.request.image) await writeFile(`${out}/${imageFiles[n]}`, Buffer.from(m.request.image.split(",")[1]!, "base64"));
     console.log(
-      `${item.id.padEnd(78)} ${resultStatus.padEnd(18)} matches=${matches.length} first=${firstReadyMs ?? "-"}ms total=${totalLatencyMs}ms cost=${totalCostUsd?.toFixed(6) ?? "unknown"}`,
+      `${item.id.padEnd(78)} ${resultStatus.padEnd(18)} matches=${matches.length}${matchKind === "different_colorway" ? " (same cut)" : ""} first=${firstReadyMs ?? "-"}ms total=${totalLatencyMs}ms cost=${totalCostUsd?.toFixed(6) ?? "unknown"}`,
     );
     return row;
   });
@@ -339,6 +344,7 @@ const sources = [
   "extension/src/background/contact-sheet.ts",
   "extension/src/background/stockists.ts",
   "extension/src/shared/providers.ts",
+  "extension/src/shared/prompts.ts",
   "extension/src/content/extract.ts",
   "extension/src/shared/urls.ts",
   "extension/src/shared/product-data.ts",
@@ -405,6 +411,7 @@ console.table(
   results.map((r) => ({
     id: r.id,
     status: r.resultStatus,
+    kind: r.matchKind ?? "",
     matches: r.totalMatches,
     // G known good, B known bad, ? unreviewed
     grades: r.matches.map((m) => ({ known_good: "G", known_bad: "B", unreviewed: "?" })[m.grade]).join(""),
@@ -417,6 +424,7 @@ console.log(
     `Scorecard (${replay ? "replay" : "live"}, ${results.length} items: ${metrics.counts.targets} no-model, ${metrics.counts.controls} controls, ${metrics.counts.errors} errors)`,
     `  Recall           overall ${pct(metrics.recall.overall)}  tier 1 ${pct(metrics.recall.tier1)}  tier-2 rescues ${metrics.recall.tier2Rescues}` +
       ("findable" in metrics.recall && metrics.recall.findable ? `  findable ${pct(metrics.recall.findable)}` : ""),
+    `  Same-cut         ${metrics.recall.sameCut.length ? metrics.recall.sameCut.map((s) => `${s.id} (${s.colorwayPolicy ?? "unspecified"}${s.counted ? ", counted" : ", not counted"})`).join("  ") : "none"}`,
     `  By colorway      ${Object.entries(metrics.recall.byColorwayPolicy).map(([k, v]) => `${k} ${pct(v)}`).join("  ")}`,
     `  Controls         ${pct(metrics.controls.accuracy)}  false runs ${metrics.controls.falseRuns.length}  false skips ${metrics.controls.falseSkips.length}`,
     `  Multi-angle      avg ${metrics.multiAngle.avgMatchesPerReady?.toFixed(2) ?? "n/a"} photos/ready  single-photo ${metrics.multiAngle.singleMatchCount}  distinct views ${metrics.multiAngle.distinctViewsAvg?.toFixed(2) ?? "n/a"}  targets met ${pct(metrics.multiAngle.targets)}`,

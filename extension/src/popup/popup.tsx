@@ -20,7 +20,7 @@ const views: { [S in LookupState['status']]: (state: Extract<LookupState, { stat
   searching_stockists: () => ({ status: 'Looking for this garment at other stockists…', primary: 'Finding stockists…', busy: true }),
   verifying_matches: state => ({ status: `Comparing ${state.candidateCount} photos from ${state.stockistCount} stockists…`, primary: 'Verifying photos…', busy: true }),
   has_model_already: () => ({ status: 'This retailer already has on-model photos.', primary: 'Search anyway', arrow: '↗' }),
-  ready: state => ({ status: `${state.matches.length} verified on-model ${state.matches.length === 1 ? 'photo' : 'photos'} found.`, primary: 'Open gallery', arrow: '↗' }),
+  ready: state => ({ status: state.matchKind === 'different_colorway' ? `${state.matches.length} same-cut on-model ${state.matches.length === 1 ? 'photo' : 'photos'} found (different color).` : `${state.matches.length} verified on-model ${state.matches.length === 1 ? 'photo' : 'photos'} found.`, primary: 'Open gallery', arrow: '↗' }),
   no_matches: state => ({ status: state.reason, primary: 'Refresh', arrow: '↻' }),
   error: state => ({ status: state.message, primary: 'Retry', arrow: '↻' }),
 };

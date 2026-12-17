@@ -10,7 +10,10 @@ export const pageProductSchema = z.object({
   sku: z.optional(z.string()), styleCode: z.optional(z.string()), galleryImages: z.array(webUrl).check(z.minLength(1), z.maxLength(60)),
 });
 export type PageProduct = z.infer<typeof pageProductSchema>;
-export const verifiedMatchSchema = z.object({ imageUrl: webUrl, sourcePageUrl: webUrl, sourceDomain: z.string(), confidence: z.number().check(z.gte(0), z.lte(1)), view: z.string(), reason: z.string(), modelNote: z.optional(z.string()) });
+export const matchKindSchema = z.enum(['exact', 'different_colorway']);
+export type MatchKind = z.infer<typeof matchKindSchema>;
+// matchKind and differenceNote are optional so entries cached before they existed still parse (they were all exact).
+export const verifiedMatchSchema = z.object({ imageUrl: webUrl, sourcePageUrl: webUrl, sourceDomain: z.string(), confidence: z.number().check(z.gte(0), z.lte(1)), view: z.string(), reason: z.string(), modelNote: z.optional(z.string()), matchKind: z.optional(matchKindSchema), differenceNote: z.optional(z.string()) });
 export type VerifiedMatch = z.infer<typeof verifiedMatchSchema>;
 const cost = z.nullable(z.number().check(z.nonnegative()));
 export const lookupStateSchema = z.discriminatedUnion('status', [
@@ -20,7 +23,7 @@ export const lookupStateSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('has_model_already'), modelImageIndices: z.array(z.int().check(z.positive())), reason: z.string(), costUsd: cost, checkedAt: z.number() }),
   z.object({ status: z.literal('searching_stockists') }),
   z.object({ status: z.literal('verifying_matches'), candidateCount: z.int(), stockistCount: z.int() }),
-  z.object({ status: z.literal('ready'), tierUsed: z.optional(z.union([z.literal(1), z.literal(2)])), tier1Matched: z.optional(z.boolean()), matches: z.array(verifiedMatchSchema).check(z.minLength(1)), searchedStockists: z.int(), totalCostUsd: cost, cachedAt: z.number() }),
+  z.object({ status: z.literal('ready'), tierUsed: z.optional(z.union([z.literal(1), z.literal(2)])), tier1Matched: z.optional(z.boolean()), matches: z.array(verifiedMatchSchema).check(z.minLength(1)), matchKind: z.optional(matchKindSchema), searchedStockists: z.int(), totalCostUsd: cost, cachedAt: z.number() }),
   z.object({ status: z.literal('no_matches'), tierUsed: z.optional(z.union([z.literal(1), z.literal(2)])), tier1Matched: z.optional(z.boolean()), searchedStockists: z.int(), reason: z.string(), totalCostUsd: cost, cachedAt: z.number() }),
   z.object({ status: z.literal('error'), message: z.string() }),
 ]);

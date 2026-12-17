@@ -328,8 +328,35 @@ describe('provider boundary', () => {
   });
   test('keeps only confident, distinct, ranked, in-range candidate indices', () => {
     const match = { index: 1, confidence: .9, view: 'front', reason: 'same seams' };
-    expect(parseMatches({ matches: [match, match, { ...match, index: 2, confidence: .5 }] }, 2)).toEqual([match]);
-    expect(parseMatches({ matches: [{ ...match, index: 0 }, { ...match, index: 3 }, { ...match, index: 2, confidence: .95 }] }, 2)).toEqual([{ ...match, index: 2, confidence: .95 }]);
+    expect(parseMatches({ matches: [match, match, { ...match, index: 2, confidence: .5 }] }, 2)).toEqual([{ ...match, matchKind: 'exact' }]);
+    expect(parseMatches({ matches: [{ ...match, index: 0 }, { ...match, index: 3 }, { ...match, index: 2, confidence: .95 }] }, 2)).toEqual([{ ...match, index: 2, confidence: .95, matchKind: 'exact' }]);
+  });
+  test('drops a malformed match instead of failing the verification', () => {
+    const match = { index: 1, confidence: .9, view: 'front', reason: 'neck visible' };
+    expect(parseMatches({ matches: [{ index: 2, confidence: .9, view: 'side', matchKind: 'different_colorway' }, match] }, 2)).toEqual([{ ...match, matchKind: 'exact' }]);
+    expect(() => parseMatches({ matches: 'none' }, 2)).toThrow('Photo verification');
+  });
+  test('reads matchKind and differenceNote, defaults a missing or unknown kind to exact, and drops self-declared length or type mismatches', () => {
+    const match = { index: 1, confidence: .9, view: 'front', reason: 'neck visible; same seams' };
+    expect(parseMatches({ matches: [
+      { ...match, matchKind: 'exact', differenceNote: 'ignored on exact' },
+      { ...match, index: 2, matchKind: 'different_colorway', differenceNote: '  Darker   indigo wash ' },
+      { ...match, index: 3, matchKind: 'Different_Colorway' },
+      { ...match, index: 4 },
+      { ...match, index: 5, matchKind: 'similar', differenceNote: 'x' },
+      { ...match, index: 6, matchKind: null, differenceNote: null },
+      { ...match, index: 7, matchKind: 'different_colorway', confidence: .7, differenceNote: 'too unsure' },
+      { ...match, index: 8, sameLengthAndType: false, reason: 'neck visible; knee-length tunic, target is a waist-length jacket' },
+      { ...match, index: 9, sameLengthAndType: true, matchKind: 'different_colorway', differenceNote: 'Indigo wash' },
+    ] }, 9)).toEqual([
+      { ...match, matchKind: 'exact' },
+      { ...match, index: 2, matchKind: 'different_colorway', differenceNote: 'Darker indigo wash' },
+      { ...match, index: 3, matchKind: 'different_colorway' },
+      { ...match, index: 4, matchKind: 'exact' },
+      { ...match, index: 5, matchKind: 'exact' },
+      { ...match, index: 6, matchKind: 'exact' },
+      { ...match, index: 9, matchKind: 'different_colorway', differenceNote: 'Indigo wash' },
+    ]);
   });
 });
 describe('lookup orchestration', () => {

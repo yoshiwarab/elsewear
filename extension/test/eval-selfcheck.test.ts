@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { filterItems, loadDataset } from '../../eval/dataset';
-import { computeMetrics, gate, gradeMatch, type ScoredRow } from '../../eval/metrics';
+import { computeMetrics, gate, gradeMatch, isHit, type ScoredRow } from '../../eval/metrics';
 
 // eval/selfcheck.ts registers a Bun loader plugin that swaps production modules (contact sheet, provider and
 // stockist observers). bun test shares one module registry across files, so run it in its own process to keep
@@ -81,5 +81,35 @@ describe('eval metrics and gate', () => {
     expect(result.failures.find(failure => failure.startsWith('recall vs baseline'))).toContain('lost a');
     // Replay skips the latency budget but still checks everything else.
     expect(gate(computeMetrics(bad), bad, { ...options, checkLatency: false, maxFirstReadyMs: 1 }).checks).toContain('SKIP first-photo latency: replay timings are not live latency');
+  });
+  test('counts same-cut results only for items whose colorway policy allows them', () => {
+    const sameCut = { resultStatus: 'ready', finalMatched: true, tier1Matched: true, matchKind: 'different_colorway' as const, firstReadyMs: 12_000, matches: [match('https://x.test/sc.jpg', 'unreviewed')] };
+    const rows = [
+      row({ id: 'exact-item', colorwayPolicy: 'exact', minExpectedPhotos: 2, ...sameCut, matches: [match('https://x.test/sc1.jpg', 'unreviewed'), match('https://x.test/sc2.jpg', 'unreviewed')] }),
+      row({ id: 'same-cut-item', colorwayPolicy: 'same_cut_ok', ...sameCut }),
+      row({ id: 'unlabeled', ...sameCut }),
+      // Results written before matchKind existed are exact.
+      row({ id: 'legacy', colorwayPolicy: 'exact', resultStatus: 'ready', finalMatched: true, tier1Matched: true, firstReadyMs: 6_000, matches: [match('https://x.test/e.jpg', 'known_good')] }),
+    ];
+    expect(rows.map(isHit)).toEqual([false, true, false, true]);
+    const m = computeMetrics(rows);
+    expect(m.recall.overall).toEqual({ hits: 2, total: 4, rate: 0.5 });
+    expect(m.recall.tier1.hits).toBe(2);
+    expect(m.recall.byColorwayPolicy).toEqual({ exact: { hits: 1, total: 2, rate: 0.5 }, same_cut_ok: { hits: 1, total: 1, rate: 1 }, unspecified: { hits: 0, total: 1, rate: 0 } });
+    expect(m.recall.sameCut).toEqual([
+      { id: 'exact-item', colorwayPolicy: 'exact', counted: false },
+      { id: 'same-cut-item', colorwayPolicy: 'same_cut_ok', counted: true },
+      { id: 'unlabeled', colorwayPolicy: null, counted: false },
+    ]);
+    expect(m.multiAngle.targets).toEqual({ hits: 0, total: 1, rate: 0 });
+    expect(m.latency.firstReadyMs).toEqual({ median: 9_000, p90: 12_000, n: 2 });
+  });
+  test('the baseline gate treats an exact item that now returns only a different colorway as lost', () => {
+    const baseline = { results: [{ id: 'a', expectedHasModel: false, finalMatched: true, colorwayPolicy: 'exact' as const, firstReadyMs: 6_000, totalCostUsd: 0.002 }] };
+    const now = [row({ id: 'a', colorwayPolicy: 'exact', resultStatus: 'ready', finalMatched: true, matchKind: 'different_colorway', firstReadyMs: 6_000, matches: [match('https://x.test/1.jpg', 'unreviewed')] })];
+    const result = gate(computeMetrics(now), now, { tolerance: 0.25, checkLatency: true }, baseline);
+    expect(result.failures.find(failure => failure.startsWith('recall vs baseline'))).toContain('lost a');
+    const sameCutOk = [row({ ...now[0]!, colorwayPolicy: 'same_cut_ok' })];
+    expect(gate(computeMetrics(sameCutOk), sameCutOk, { tolerance: 0.25, checkLatency: true }, { results: [{ ...baseline.results[0]!, colorwayPolicy: 'same_cut_ok', finalMatched: false }] }).passed).toBe(true);
   });
 });
