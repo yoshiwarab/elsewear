@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { filterItems, loadDataset } from '../../eval/dataset';
 import { computeMetrics, gate, gradeMatch, isHit, type ScoredRow } from '../../eval/metrics';
+import { evalSourceFiles } from '../../eval/sources';
+import { existsSync } from 'node:fs';
 
 // eval/selfcheck.ts registers a Bun loader plugin that swaps production modules (contact sheet, provider and
 // stockist observers). bun test shares one module registry across files, so run it in its own process to keep
@@ -14,6 +16,20 @@ test('eval selfcheck runs the production pipeline end to end on synthetic respon
   expect(code).toBe(0);
   expect(JSON.parse(stdout.trim().split('\n').at(-1) ?? '{}')).toEqual({ status: 'ready', providerCalls: 3 });
 }, 30_000);
+
+describe('eval source manifest', () => {
+  // results.json hashes these files. A hand-kept list missed prompts.ts and fit-note.ts when they were added.
+  const root = `${import.meta.dir}/../..`;
+  const sources = evalSourceFiles();
+  test('covers the pipeline modules, including ones added after the list was first written', () => {
+    for (const path of ['extension/src/shared/fit-note.ts', 'extension/src/shared/prompts.ts', 'extension/src/background/pipeline.ts', 'extension/src/content/extract.ts', 'eval/run.ts']) expect(sources).toContain(path);
+  });
+  test('lists only existing, non-test source files, sorted', () => {
+    expect(sources.filter(path => !existsSync(`${root}/${path}`))).toEqual([]);
+    expect(sources.filter(path => path.endsWith('.test.ts') || path.startsWith('eval/audit-'))).toEqual([]);
+    expect(sources).toEqual([...sources].sort());
+  });
+});
 
 describe('eval dataset', () => {
   test('parses schema v2 and filters by substring', async () => {

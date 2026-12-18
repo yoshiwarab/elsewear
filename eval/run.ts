@@ -11,6 +11,7 @@ import { contactSheet, loadImage } from "./images";
 import { filterItems, loadDataset, type DatasetItem } from "./dataset";
 import { computeMetrics, gate, gradeMatch, type ScoredRow } from "./metrics";
 import { modelFixtures, startRecording, startReplay, type Fixtures } from "./replay";
+import { evalSourceFiles } from "./sources";
 const { runPipeline, extractStyleCode } = await import("../extension/src/background/pipeline");
 const { MODELS, parseDecision, parseDiscovery, parseMatches, callModel } =
   await import("../extension/src/shared/providers");
@@ -339,22 +340,7 @@ const gateResult = flags.gate
       baseline,
     )
   : null;
-const sources = [
-  "extension/src/background/pipeline.ts",
-  "extension/src/background/contact-sheet.ts",
-  "extension/src/background/stockists.ts",
-  "extension/src/shared/providers.ts",
-  "extension/src/shared/prompts.ts",
-  "extension/src/content/extract.ts",
-  "extension/src/shared/urls.ts",
-  "extension/src/shared/product-data.ts",
-  "eval/extract.ts",
-  "eval/run.ts",
-  "eval/hooks.ts",
-  "eval/register.ts",
-  "eval/metrics.ts",
-  "eval/replay.ts",
-];
+const sources = evalSourceFiles();
 await writeFile(
   `${out}/results.json`,
   JSON.stringify(
