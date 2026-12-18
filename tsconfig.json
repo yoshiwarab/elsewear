@@ -19,8 +19,8 @@
     ]
   },
   "include": [
-    "prototype/**/*.ts",
     "eval/**/*.ts",
+    "scripts/**/*.ts",
     "extension/**/*.ts",
     "extension/**/*.tsx"
   ]

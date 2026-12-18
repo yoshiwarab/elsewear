@@ -6,7 +6,10 @@
     "typecheck": "tsc --noEmit",
     "extension:build": "NODE_ENV=production bun run extension/build.ts",
     "extension:e2e": "bun run extension/test/e2e.ts",
-    "test": "bun test extension/test/*.test.ts"
+    "test": "bun test extension/test/*.test.ts",
+    "check": "bun run scripts/check.ts",
+    "verify:ui": "bun run scripts/verify-ui.ts",
+    "eval": "bash scripts/eval.sh"
   },
   "dependencies": {
     "@solidjs/web": "2.0.4",
@@ -19,7 +22,7 @@
   },
   "devDependencies": {
     "@solidjs/compiler": "2.0.3",
-    "@types/bun": "latest",
+    "@types/bun": "1.4.5",
     "@types/chrome": "^0.3.8",
     "playwright-core": "^1.65.1",
     "typescript": "^5.9.3"

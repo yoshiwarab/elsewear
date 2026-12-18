@@ -29,9 +29,9 @@ Usage is billed by your provider. Early measurements put the gallery check at ab
 ## Develop and verify
 
 ```sh
-bun run typecheck
-bun test
-bun run extension:build
+bun run check       # typecheck, unit tests and extension build, as CI runs them (--install in a fresh worktree)
+bun run verify:ui   # headless Chromium screenshots and type/colour assertions on the built extension; no key needed
+bun run eval -- --replay <dir>   # eval from recorded fixtures; without --replay it fetches FAL_KEY through 1Password
 ```
 
 The extension uses Manifest V3, native OffscreenCanvas contact sheets, and Shadow DOM. Build-only icon generation uses Sharp. No Node image code ships in the extension.
